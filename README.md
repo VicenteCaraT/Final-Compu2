@@ -2,7 +2,7 @@
 
 Propuesta de sistema de recepción y validación de pedidos de ferretería con inteligencia artificial y una integración prevista con WhatsApp.
 
-**Estado:** base de CLI y configuración disponible (M1, paso 1). Comunicación TCP, persistencia e interpretación pendientes. La aprobación docente de M0 continúa sin registrar.
+**Estado:** servidor TCP asíncrono y cliente CLI disponibles (M1, paso 2). Persistencia e interpretación pendientes. La aprobación docente de M0 continúa sin registrar.
 
 ## Primeros comandos
 
@@ -14,7 +14,14 @@ PYTHONPATH=src python3 -m pedidos servidor --mostrar-config
 PYTHONPATH=src python3 -m pedidos cliente --port 9100 --mostrar-config
 ```
 
-`--mostrar-config` no abre sockets ni SQLite. El arranque real se incorpora en los siguientes pasos.
+`--mostrar-config` no abre sockets ni SQLite. Para probar TCP, ejecutar en terminales distintas:
+
+```bash
+PYTHONPATH=src python3 -m pedidos servidor
+PYTHONPATH=src python3 -m pedidos cliente salud
+```
+
+Los comandos `cliente enviar "..."` y `cliente consultar UUID` ya transmiten solicitudes; por ahora responden que la persistencia está pendiente (#7/#8). Ver [instalación y uso](INSTALL.md) y [verificación de TCP](doc/verificacion_tcp.md).
 
 ## Documentación
 

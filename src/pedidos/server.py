@@ -1,0 +1,127 @@
+"""Servidor de transporte; la persistencia se integra en las issues #7 y #8."""
+
+import asyncio
+import logging
+import signal
+
+from pedidos.config import ServerConfig
+from pedidos.protocol.messages import ProtocolError, decode_message, response, validate_request
+from pedidos.protocol.streams import close_writer, read_frame, write_message
+
+logger = logging.getLogger(__name__)
+
+
+async def dispatch_request(request):
+    if request["command"] == "sistema.salud":
+        return {"status": "ok", "transport": "tcp", "persistence": "pendiente"}
+    raise ProtocolError(
+        "DEPENDENCY_UNAVAILABLE",
+        "La persistencia todavía no está integrada (issues #7 y #8); no se guardó ni consultó un pedido",
+        request_id=request["request_id"],
+    )
+
+
+class TCPServer:
+    def __init__(self, config: ServerConfig, handler=dispatch_request):
+        self.config = config
+        self.handler = handler
+        self._server = None
+        self._tasks = set()
+        self._writers = set()
+
+    @property
+    def address(self):
+        return self._server.sockets[0].getsockname()
+
+    @property
+    def active_connections(self):
+        return len(self._writers)
+
+    async def start(self):
+        self._server = await asyncio.start_server(
+            self._connected, self.config.host, self.config.port,
+            limit=self.config.max_frame_bytes,
+        )
+        return self
+
+    def _connected(self, reader, writer):
+        task = asyncio.create_task(self._handle(reader, writer))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _handle(self, reader, writer):
+        admitted = False
+        try:
+            if len(self._writers) >= self.config.max_connections:
+                await write_message(writer, response(None, error=ProtocolError("BUSY", "Límite de conexiones alcanzado", retryable=True)))
+                return
+            self._writers.add(writer)
+            admitted = True
+            while True:
+                request_id = None
+                close = False
+                try:
+                    frame = await asyncio.wait_for(read_frame(reader, self.config.max_frame_bytes), self.config.idle_timeout)
+                    if frame is None:
+                        break
+                    request = validate_request(decode_message(frame))
+                    request_id = request["request_id"]
+                    data = await asyncio.wait_for(self.handler(request), self.config.request_timeout)
+                    message = response(request_id, data=data)
+                except ProtocolError as exc:
+                    message = response(exc.request_id or request_id, error=exc)
+                    close = exc.close
+                except TimeoutError:
+                    message = response(request_id, error=ProtocolError("OPERATION_TIMEOUT", "Tiempo de espera agotado", retryable=True))
+                    close = True
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    logger.exception("Error interno atendiendo una solicitud")
+                    message = response(request_id, error=ProtocolError("INTERNAL_ERROR", "Error interno del servidor"))
+                    close = True
+                await write_message(writer, message, max_bytes=self.config.max_frame_bytes)
+                if close:
+                    break
+        except (OSError, TimeoutError, ProtocolError):
+            # Conexión cortada, salida excesiva o cliente que no lee: liberar recursos.
+            logger.debug("Conexión finalizada por error de transporte", exc_info=True)
+        finally:
+            try:
+                await close_writer(writer)
+            finally:
+                if admitted:
+                    self._writers.discard(writer)
+
+    async def close(self):
+        if self._server is not None:
+            self._server.close()
+        tasks = list(self._tasks)
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+            self._tasks.difference_update(tasks)
+        if self._server is not None:
+            await self._server.wait_closed()
+
+
+async def run_server(config):
+    server = await TCPServer(config).start()
+    stopped = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    installed = []
+    try:
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            try:
+                loop.add_signal_handler(sig, stopped.set)
+                installed.append(sig)
+            except NotImplementedError:
+                # asyncio.run sigue manejando Ctrl+C en plataformas sin este soporte.
+                pass
+        logger.warning("Servidor TCP escuchando en %s:%s", *server.address[:2])
+        await stopped.wait()
+    finally:
+        await server.close()
+        for sig in installed:
+            loop.remove_signal_handler(sig)

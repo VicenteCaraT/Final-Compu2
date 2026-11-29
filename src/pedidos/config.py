@@ -15,6 +15,10 @@ class ServerConfig:
     host: str
     port: int
     db_path: Path
+    idle_timeout: float = 60.0
+    request_timeout: float = 10.0
+    max_connections: int = 20
+    max_frame_bytes: int = 65_536
 
 
 @dataclass(frozen=True)
