@@ -2,7 +2,19 @@
 
 Propuesta de sistema de recepción y validación de pedidos de ferretería con inteligencia artificial y una integración prevista con WhatsApp.
 
-**Estado:** diseño para revisión docente. La aplicación todavía no está implementada.
+**Estado:** base de CLI y configuración disponible (M1, paso 1). Comunicación TCP, persistencia e interpretación pendientes. La aprobación docente de M0 continúa sin registrar.
+
+## Primeros comandos
+
+La instalación está en [INSTALL.md](INSTALL.md). Para revisar la base sin instalar:
+
+```bash
+PYTHONPATH=src python3 -m pedidos --help
+PYTHONPATH=src python3 -m pedidos servidor --mostrar-config
+PYTHONPATH=src python3 -m pedidos cliente --port 9100 --mostrar-config
+```
+
+`--mostrar-config` no abre sockets ni SQLite. El arranque real se incorpora en los siguientes pasos.
 
 ## Documentación
 
@@ -11,6 +23,8 @@ Propuesta de sistema de recepción y validación de pedidos de ferretería con i
 - [Decisiones de diseño](INFO.md): justificación de tecnologías y alternativas.
 - [Viabilidad de IA y WhatsApp](doc/validacion_ia_whatsapp.md): pruebas externas pendientes.
 - [Seguimiento de M0](doc/seguimiento_m0.md): avances y condiciones para cerrar la primera milestone.
+
+- [Plan de M1](doc/plan_m1.md): pasos de implementación y evidencia de cierre.
 
 ## Planificación
 
