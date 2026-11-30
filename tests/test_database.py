@@ -11,6 +11,7 @@ from pedidos.persistence import database
 
 class DatabaseTests(unittest.TestCase):
     def setUp(self):
+        """Crea una base temporal con su esquema y registra el cierre y la limpieza."""
         carpeta = tempfile.TemporaryDirectory(prefix="pedidos-test-")
         self.addCleanup(carpeta.cleanup)
         self.ruta = Path(carpeta.name) / "datos" / "pedidos.sqlite3"
@@ -19,14 +20,17 @@ class DatabaseTests(unittest.TestCase):
         database.inicializar(self.conexion)
 
     def cargar_datos(self):
+        """Carga productos y después alias sobre la conexión de esta prueba."""
         database.cargar_catalogo(self.conexion)
         database.cargar_aliases(self.conexion)
 
     def contar(self, tabla):
         # Los nombres provienen únicamente de los tests, no de entrada del usuario.
+        """Cuenta filas de una tabla indicada internamente por el test."""
         return self.conexion.execute(f"SELECT COUNT(*) FROM {tabla}").fetchone()[0]
 
     def crear_pedido(self, pedido_id="pedido-1"):
+        """Inserta un pedido de prueba sin confirmar la transacción del llamador."""
         self.conexion.execute(
             """INSERT INTO pedidos (id, canal, remitente_id, mensaje_original)
                VALUES (?, ?, ?, ?)""",
@@ -34,6 +38,7 @@ class DatabaseTests(unittest.TestCase):
         )
 
     def test_reinicio_sin_duplicar_ni_sobrescribir(self):
+        """Verifica que reabrir e inicializar conserve pedidos y precios sin duplicar semillas."""
         self.cargar_datos()
         with self.conexion:
             self.conexion.execute(
@@ -59,6 +64,7 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(self.conexion.execute("PRAGMA foreign_keys").fetchone()[0], 1)
 
     def test_carga_catalogo_revierte_todo_si_un_producto_falla(self):
+        """Comprueba rollback completo de una carga inválida y reutilización de la conexión."""
         productos = [
             ("VALIDO", "Producto válido", "unidad", 100),
             ("INVALIDO", "Unidad inválida", "litro", 100),
@@ -73,6 +79,7 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(self.contar("productos"), 20)
 
     def test_carga_aliases_revierte_si_un_producto_no_existe(self):
+        """Comprueba rollback por clave foránea y conservación de candidatos ambiguos."""
         database.cargar_catalogo(self.conexion)
         aliases = [("nuevo", "CEM-50"), ("invalido", "NO-EXISTE")]
         with patch.object(database, "ALIASES_INICIALES", aliases):
@@ -91,6 +98,7 @@ class DatabaseTests(unittest.TestCase):
                          {"CABLE-15", "CABLE-25", "CABLE-4"})
 
     def test_inicializacion_fallida_no_deja_tablas_parciales(self):
+        """Simula SQL defectuoso y verifica que no queden tablas creadas parcialmente."""
         database.cargar_catalogo(self.conexion)
         esquema_invalido = (
             "CREATE TABLE tabla_parcial (id INTEGER);"
@@ -108,6 +116,7 @@ class DatabaseTests(unittest.TestCase):
         self.assertFalse(self.conexion.in_transaction)
 
     def test_inicializacion_y_cargas_respetan_transacciones_del_llamador(self):
+        """Verifica que inicializar o cargar no confirme ni revierta trabajo pendiente ajeno."""
         for funcion in (database.inicializar, database.cargar_catalogo,
                         database.cargar_aliases):
             with self.subTest(funcion=funcion.__name__):
@@ -122,6 +131,7 @@ class DatabaseTests(unittest.TestCase):
                 self.assertEqual(self.contar("pedidos"), 0)
 
     def test_items_resueltos_pendientes_y_relaciones(self):
+        """Comprueba ítems pendientes, referencias, unicidad y alcance de los borrados en cascada."""
         self.cargar_datos()
         self.crear_pedido()
         insertar = """INSERT INTO items_pedido
@@ -156,6 +166,7 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(self.conexion.execute("PRAGMA foreign_key_check").fetchall(), [])
 
     def test_clave_de_operacion_unica_por_canal_y_remitente(self):
+        """Verifica la unicidad SQL por canal, remitente y clave, sin simular la lógica de reintento."""
         insertar = """INSERT INTO operaciones
             (canal, remitente_id, clave_idempotencia, comando,
              contenido_hash, resultado_json) VALUES (?, ?, ?, ?, ?, ?)"""

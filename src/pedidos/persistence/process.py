@@ -6,6 +6,14 @@ from pedidos.persistence.database import (
 )
 
 def ejecutar_persistencia(ruta, solicitudes, respuestas):
+    """Atiende solicitudes IPC como propietario de SQLite en el proceso hijo.
+
+    Inicializa tablas y datos y publica ready con operation_id=None. Luego
+    consume solicitudes, lista el catálogo o responde UNKNOWN_COMMAND y conserva
+    el identificador de cada operación. El centinela None termina el bucle.
+    Acota a un segundo cada publicación y siempre cierra la conexión; los fallos
+    no controlados finalizan el hijo para que el controlador pueda detectarlos.
+    """
     conexion = conectar(ruta)
     
     try:

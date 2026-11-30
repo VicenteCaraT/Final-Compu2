@@ -3,6 +3,12 @@ from pathlib import Path
 from pedidos.persistence.catalog import PRODUCTOS_INICIALES, ALIASES_INICIALES
 
 def conectar(ruta: str | Path) -> sqlite3.Connection:
+    """Abre SQLite y devuelve una conexión que el llamador debe cerrar.
+
+    Crea la carpeta contenedora, permite acceder a filas por nombre y activa
+    las claves foráneas. Espera hasta un segundo por un bloqueo de la base;
+    si falla la configuración, cierra la conexión antes de propagar el error.
+    """
     ruta = Path(ruta)
     ruta.parent.mkdir(parents=True, exist_ok=True)
     
@@ -17,6 +23,12 @@ def conectar(ruta: str | Path) -> sqlite3.Connection:
         raise
     
 def inicializar(conexion: sqlite3.Connection) -> None:
+    """Crea las tablas de schema.sql dentro de una transacción explícita.
+
+    Rechaza conexiones con una transacción activa para no confirmar trabajo
+    ajeno. Si el SQL falla, revierte la inicialización y propaga el error.
+    Puede repetirse sin borrar las tablas existentes; no cierra la conexión.
+    """
     if conexion.in_transaction:
         raise sqlite3.ProgrammingError(
             "Inicializar requiere una conexión sin transacción activa"
@@ -32,6 +44,12 @@ def inicializar(conexion: sqlite3.Connection) -> None:
         raise
     
 def cargar_catalogo(conexion: sqlite3.Connection) -> None:
+    """Inserta el catálogo inicial en una sola transacción.
+
+    Conserva productos cuyos códigos ya existen, incluidos precios modificados.
+    Rechaza una transacción previa del llamador y revierte toda esta carga
+    si alguna inserción falla. La conexión permanece abierta.
+    """
     if conexion. in_transaction:
         raise sqlite3.ProgrammingError(
             "Cargar catalogo requiere una conexión sin transacción activa"
@@ -49,6 +67,12 @@ def cargar_catalogo(conexion: sqlite3.Connection) -> None:
         )
         
 def cargar_aliases(conexion: sqlite3.Connection) -> None:
+    """Inserta asociaciones de alias sin duplicar pares ya existentes.
+
+    Debe ejecutarse después de cargar los productos. Una referencia inexistente
+    u otro error revierte esta carga completa; también rechaza transacciones
+    activas del llamador. No sobrescribe asociaciones ni cierra la conexión.
+    """
     if conexion. in_transaction:
         raise sqlite3.ProgrammingError(
             "cargar alias requiere una conexión sin trasacción activa"
