@@ -20,3 +20,17 @@ PRODUCTOS_INICIALES = [
     ("LIJA-120", "Lija de grano 120", "unidad", 80000),
     ("GUANTES", "Par de guantes de trabajo", "unidad", 450000),
 ]
+
+
+ALIASES_INICIALES = [
+    ("portland", "CEM-50"),
+    ("cemento", "CEM-50"),
+    ("cinta aisladora", "CINTA-N"),
+    ("cinta aisladora", "CINTA-B"),
+    ("cintas aisladoras", "CINTA-N"),
+    ("cintas aisladoras", "CINTA-B"),
+    ("cable", "CABLE-15"),
+    ("cable", "CABLE-25"),
+    ("cable", "CABLE-4"),
+    ("teflon", "TEFLON"),
+]
