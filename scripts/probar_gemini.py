@@ -14,6 +14,11 @@ ROOT = 'https://generativelanguage.googleapis.com/v1beta/'
 
 
 def read_settings():
+    """Lee pares simples de .env y devuelve la clave de Gemini y la configuración.
+
+    Admite el prefijo export y comillas exteriores, sin ejecutar el archivo
+    ni expandir variables. La clave no se imprime; su ausencia genera un error.
+    """
     settings = {}
     for line in (REPO / '.env').read_text().splitlines():
         line = line.strip()
@@ -30,6 +35,12 @@ def read_settings():
 
 
 def api(path, payload=None):
+    """Consulta el endpoint oficial de Gemini con la clave en una cabecera.
+
+    Sin payload realiza GET y con payload envía JSON por POST. Devuelve el
+    JSON recibido, limita espera y tamaño y termina con códigos 2 o 3 ante
+    errores HTTP o de conexión, sin imprimir respuestas HTTP sin filtrar.
+    """
     import math
     key, settings = read_settings()
     timeout = float(settings.get('GEMINI_TIMEOUT_SECONDS', '60'))
@@ -55,6 +66,11 @@ def api(path, payload=None):
 
 
 def list_models():
+    """Consulta modelos y muestra candidatos Flash de texto que permiten generar.
+
+    El filtro excluye variantes de imagen, audio y otras modalidades; figurar
+    en esta lista no garantiza cuota ni acceso efectivo a una generación.
+    """
     result = api('models?pageSize=1000')
     names = [x['name'].removeprefix('models/') for x in result.get('models', [])
              if 'generateContent' in x.get('supportedGenerationMethods', [])]
@@ -95,6 +111,11 @@ CASES = [
 
 
 def validate_extraction(data):
+    """Comprueba la estructura local de una extracción y devuelve un booleano.
+
+    Valida campos, tipos, máximo de ítems y unidades admitidas. No comprueba
+    si los productos existen ni la corrección semántica o comercial del pedido.
+    """
     if not isinstance(data, dict) or set(data) != {'items', 'unparsed_fragments'}:
         return False
     if not isinstance(data['items'], list) or len(data['items']) > 20:
@@ -114,6 +135,12 @@ def validate_extraction(data):
 
 
 def probe(model):
+    """Ejecuta dos extracciones ficticias y registra resultados y latencias.
+
+    Solicita JSON Schema al modelo indicado, comprueba finalización y forma
+    de la salida y guarda la evidencia en doc/resultado_gemini.json. Consume
+    cuota o facturación real y reemplaza el resultado anterior al completar.
+    """
     import re
     if not re.fullmatch(r'[A-Za-z0-9._-]+', model):
         raise RuntimeError('Identificador de modelo inválido')
