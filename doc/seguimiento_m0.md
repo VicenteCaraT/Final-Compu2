@@ -16,10 +16,10 @@
 |---|---|---|
 | #1 — Aprobación docente | Propuesta y preguntas preparadas | Presentación, respuesta real, observaciones y fecha de entrega acordada |
 | #2 — Contratos | Borrador completo de protocolo y dominio | Revisar con el alumno y ajustar al alcance aprobado; confirmar estabilidad de contratos |
-| #3 — Modelo de IA | Comparación y contrato de extracción preparados; entorno inspeccionado | Preferencia/acceso, modelo elegido y dos pruebas reales |
+| #3 — Modelo de IA | API externa elegida; acceso a Gemini y dos extracciones reales verificados | Revisar e incorporar la evidencia y mantener pendiente la aprobación docente de #1 |
 | #4 — WhatsApp | Flujo y checklist de acceso preparados | Comprobar Meta, envío/recepción real y decisión de alcance |
 
-La documentación de #2 a #4 es preparatoria. Su existencia no elimina la dependencia de aprobación docente ni autoriza marcar resultados no obtenidos. No se implementó código de la aplicación ni se cerraron issues en esta etapa.
+La aprobación docente de #1 continúa pendiente y no se da por obtenida. Se adelantaron la base CLI y el transporte TCP en M1; esto no sustituye la revisión de arquitectura. En #3 se realizaron pruebas externas con datos ficticios y se documentaron los resultados reales, sin integrarlas todavía a la aplicación.
 
 ## Presentación para los docentes
 

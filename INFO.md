@@ -47,11 +47,11 @@ Las correcciones incluirán una revisión esperada. Así una transacción podrá
 | Modelo local | Sin credencial de API para inferencia; posible demo sin internet una vez instalado | Descarga, memoria, latencia en CPU y calidad en español |
 | API de un proveedor | Menor instalación de inferencia en el equipo del alumno | Credencial, conexión, cuota/costo y dependencia del proveedor |
 
-**Elección definitiva: pendiente de respuesta del alumno y prueba real.** No se selecciona un modelo solo por su tamaño ni se declara apto sin probar el conjunto de pedidos.
+**Decisión del alumno:** utilizar una API externa. Se evaluó Gemini y se eligió `gemini-3.5-flash-lite` como modelo inicial, disponible para esta cuenta y probado con los casos claro y ambiguo. Los resultados se registran en [doc/evaluacion_api.md](doc/evaluacion_api.md). Dos pruebas satisfactorias no demuestran calidad general; la evaluación integral corresponde a M4.
 
 Se inspeccionó el entorno de esta sesión: Ryzen 7 4700U de 8 CPU lógicas y aproximadamente 18 GiB de RAM total. No se encontró `ollama` ni `nvidia-smi` en PATH. Esto no demuestra ausencia de toda GPU ni garantiza que sea el equipo definitivo de la demo; solo orienta la evaluación. No se ejecutaron benchmarks ni se descargaron modelos.
 
-El contrato de extracción será independiente del proveedor y admite nulos para información faltante. La primera versión implementará una sola integración real y un doble controlado de pruebas, no varios proveedores.
+El contrato de extracción es independiente del proveedor y admite nulos para información faltante. Se configura una sola integración real: Gemini mediante API HTTPS, con clave en `.env`, modelo explícito, timeout de 60 segundos y concurrencia inicial 1. La prueba usa JSON Schema y un límite de 2.048 tokens de salida. La integración con Celery corresponde a M2; el programa principal todavía no llama al modelo.
 
 Ollama documenta salidas sujetas a JSON Schema y validación posterior. Eso permite evaluar una opción local, sin probar su calidad o latencia. La disponibilidad de esta función en servicios remotos debe verificarse por separado. [Documentación oficial de salidas estructuradas](https://docs.ollama.com/capabilities/structured-outputs).
 

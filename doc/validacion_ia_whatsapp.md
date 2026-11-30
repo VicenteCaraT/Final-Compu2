@@ -1,6 +1,7 @@
 # Plan de viabilidad de IA y WhatsApp
 
-**Estado:** pruebas pendientes; no hay resultados reales registrados.  
+**Estado:** pruebas iniciales de Gemini realizadas; acceso a WhatsApp pendiente. Ver [evaluación de API](evaluacion_api.md).
+
 **Issues:** #3 y #4.  
 **Fecha de preparación:** 29 de noviembre de 2026.
 
@@ -8,7 +9,7 @@ Este documento prepara las comprobaciones de dependencias externas. La implement
 
 ## 1. Decisiones pendientes del alumno
 
-- Preferencia y disponibilidad para IA local o una API.
+- IA: el alumno eligió API externa; Gemini respondió a dos pedidos ficticios con el modelo `gemini-3.5-flash-lite`.
 - Equipo definitivo para ejecutar la demostración.
 - Acceso a una cuenta Meta Developers y al entorno de WhatsApp.
 - Observaciones y aprobación de los docentes.
@@ -69,7 +70,7 @@ Son nombres propuestos para nuestra configuración, no una afirmación de que to
 
 | Dependencia | Situación actual | Evidencia necesaria para cerrar |
 |---|---|---|
-| Modelo de IA | Proveedor y modelo pendientes | Elección en INFO.md y ejecución real de pedido claro y ambiguo |
+| Modelo de IA | Gemini y gemini-3.5-flash-lite elegidos; dos pruebas reales satisfactorias | Evidencia en evaluacion_api.md y resultado_gemini.json; revisión/merge de los cambios y seguimiento de aprobación docente |
 | WhatsApp | Acceso y recursos no comprobados | Envío y recepción real o acuerdo docente documentado de postergación |
 
 Si Meta bloquea el acceso, registrar el impedimento y plantear el recorte al profesor; no cerrar #4 declarando una prueba simulada como real. La demostración de consola seguirá disponible cuando esté implementada.
