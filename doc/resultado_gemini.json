@@ -1,0 +1,65 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "cases": [
+    {
+      "case": "claro",
+      "text": "Dos bolsas de cemento de 50 kg",
+      "seconds": 1.362,
+      "schema_valid": true,
+      "extraction": {
+        "items": [
+          {
+            "mention": "cemento de 50 kg",
+            "quantity": "2",
+            "unit": "bolsa"
+          }
+        ],
+        "unparsed_fragments": []
+      },
+      "model_version": "gemini-3.5-flash-lite",
+      "usage": {
+        "promptTokenCount": 156,
+        "candidatesTokenCount": 29,
+        "totalTokenCount": 185,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 156
+          }
+        ],
+        "serviceTier": "standard"
+      }
+    },
+    {
+      "case": "ambiguo",
+      "text": "Tres cintas aisladoras",
+      "seconds": 1.894,
+      "schema_valid": true,
+      "extraction": {
+        "items": [
+          {
+            "mention": "cintas aisladoras",
+            "quantity": "3",
+            "unit": "unidad"
+          }
+        ],
+        "unparsed_fragments": []
+      },
+      "model_version": "gemini-3.5-flash-lite",
+      "usage": {
+        "promptTokenCount": 151,
+        "candidatesTokenCount": 54,
+        "totalTokenCount": 205,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 151
+          }
+        ],
+        "serviceTier": "standard"
+      }
+    }
+  ],
+  "date": "2026-11-29",
+  "status": "API y extracción inicial verificadas; integración de aplicación pendiente"
+}
