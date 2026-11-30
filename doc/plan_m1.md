@@ -79,7 +79,13 @@ SQLite y el catálogo inicial están implementados. La integración de #8 conect
 
 Se verificaron creación transaccional, reintentos idempotentes, conflicto por contenido distinto, consulta por propietario y persistencia tras reinicio. El cierre por SIGTERM al padre y Ctrl+C al grupo termina sin traceback; el hijo ignora SIGINT y recibe el centinela de cierre. La suite completa tiene 92 tests aprobados. Ver [verificación de IPC](verificacion_ipc.md).
 
-El cierre de #8 requiere revisar y mergear su PR. M1 todavía no está completa: Dockerfile y Compose (#9) son el siguiente paso. La aprobación docente sigue pendiente de registro.
+El PR #27 de #8 está mergeado. Dockerfile y Compose se incorporan en el paso 5; la aprobación docente sigue pendiente de registro.
+
+## Resultado del paso 5
+
+Implementados Dockerfile y Compose para núcleo y Redis, con checks de salud y volúmenes nombrados. La imagen ejecuta el núcleo sin privilegios y no copia credenciales locales. No se publican puertos al host y no se incorporan workers o adaptadores sin punto de entrada.
+
+Se verificaron arranque, conectividad, idempotencia y cierre normal. Ambos contenedores se recrearon y los datos de SQLite y Redis se recuperaron de sus volúmenes. Ver [verificación de Docker](verificacion_docker.md). El cierre de #9 y la integración final de M1 quedan pendientes de revisión y merge del PR; no equivalen a aprobación docente.
 
 ## Comprobaciones de cierre de M1
 

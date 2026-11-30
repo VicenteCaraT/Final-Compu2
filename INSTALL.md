@@ -103,6 +103,26 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 
 La suite actual tiene 92 tests. Necesitan permiso para crear sockets locales, procesos hijos y archivos SQLite temporales; no requieren internet ni servicios externos. La prueba de Ctrl+C al grupo utiliza señales POSIX y se omite fuera de esas plataformas. Ver [verificación de TCP](doc/verificacion_tcp.md) y [verificación de IPC](doc/verificacion_ipc.md).
 
+## Ejecutar con Docker Compose
+
+Con Docker Engine activo y Compose disponible:
+
+```bash
+docker compose up --build -d --wait
+docker compose ps
+docker compose exec nucleo pedidos cliente --host 127.0.0.1 salud
+docker compose exec nucleo pedidos cliente --host 127.0.0.1 enviar "Dos bolsas de cemento" --idempotency-key demo-docker-1
+docker compose exec nucleo pedidos cliente --host 127.0.0.1 consultar UUID_DEL_PEDIDO
+```
+
+Reemplazar `UUID_DEL_PEDIDO` por `data.order_id`. El núcleo y Redis mantienen sus datos en volúmenes nombrados; no publican puertos al host. El núcleo utiliza `/data/pedidos.sqlite3`, una base separada de la ejecución local. `docker compose down` conserva los volúmenes y permite verificar la consulta después de volver a levantar los servicios.
+
+Compose interpola del entorno o `.env` únicamente los límites `PEDIDOS_IDLE_TIMEOUT` y `PEDIDOS_MAX_CONNECTIONS`. El host, puerto y ruta SQLite internos están fijados en `compose.yml`. Las claves API no se inyectan en los servicios actuales. Gemini es externo y su integración con el flujo de pedidos está pendiente; no hace falta una clave para ejecutar este núcleo.
+
+Para ver logs: `docker compose logs --tail 50 nucleo redis`. Para detener: `docker compose stop`. Para retirar los contenedores conservando los volúmenes: `docker compose down`.
+
+También puede ejecutarse `docker compose up --build` en primer plano. La guía de [verificación de Docker](doc/verificacion_docker.md) explica salud, configuración, red y comprobación de persistencia.
+
 ## Etapas siguientes
 
-SQLite (#7) e IPC (#8) están implementados en esta rama. El siguiente paso de M1 es Docker Compose (#9). El flujo de interpretación y confirmación pertenece a M2. Docker, IA y WhatsApp no son necesarios para ejecutar el núcleo actual.
+SQLite (#7), IPC (#8) y Docker Compose (#9) están implementados. El flujo de interpretación con Gemini, tareas Celery, revisión y confirmación pertenece a M2. El núcleo también puede ejecutarse sin Docker mediante Python; IA y WhatsApp todavía no son necesarios para crear y consultar pedidos.
