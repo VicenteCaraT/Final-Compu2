@@ -85,7 +85,7 @@ El PR #27 de #8 está mergeado. Dockerfile y Compose se incorporan en el paso 5;
 
 Implementados Dockerfile y Compose para núcleo y Redis, con checks de salud y volúmenes nombrados. La imagen ejecuta el núcleo sin privilegios y no copia credenciales locales. No se publican puertos al host y no se incorporan workers o adaptadores sin punto de entrada.
 
-Se verificaron arranque, conectividad, idempotencia y cierre normal. Ambos contenedores se recrearon y los datos de SQLite y Redis se recuperaron de sus volúmenes. Ver [verificación de Docker](verificacion_docker.md). El cierre de #9 y la integración final de M1 quedan pendientes de revisión y merge del PR; no equivalen a aprobación docente.
+Se verificaron arranque, conectividad, idempotencia y cierre normal. Ambos contenedores se recrearon y los datos de SQLite y Redis se recuperaron de sus volúmenes. Ver [verificación de Docker](verificacion_docker.md). El PR #28 de #9 está mergeado: los pasos técnicos de M1 están integrados. La aprobación docente del tema y del alcance sigue pendiente y se revisará en la consulta del 1/12.
 
 ## Comprobaciones de cierre de M1
 

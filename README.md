@@ -40,6 +40,7 @@ El núcleo y Redis tienen checks de salud y volúmenes persistentes. Los puertos
 
 ## Documentación
 
+- [Guía para la consulta docente](doc/guia_consulta_docente.md): guion, demostración y decisiones de alcance pendientes.
 - [Propuesta final](doc/propuesta_final.md): problema, solución, alcance y arquitectura.
 - [Diseño y contratos](doc/diseno_y_contratos.md): protocolo TCP, datos, estados, IPC e idempotencia.
 - [Decisiones de diseño](INFO.md): justificación de tecnologías y alternativas.

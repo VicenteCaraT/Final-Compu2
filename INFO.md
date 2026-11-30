@@ -1,6 +1,6 @@
 # Decisiones de diseño del sistema de pedidos
 
-**Estado:** decisiones propuestas el 29 de noviembre de 2026, pendientes de aprobación docente y de pruebas de viabilidad. Este informe evolucionará con la implementación; no describe funcionalidades ya terminadas.
+**Estado:** actualizado para la consulta del 1/12/2026, con aprobación docente pendiente. M1 ya implementa TCP, CLI, persistencia por IPC y Docker; las decisiones de Celery, validación y canales externos siguen sujetas a integración y revisión. Gemini fue evaluado por separado y la cuenta de prueba de Meta está restringida.
 
 ## Problema y alcance
 
@@ -57,7 +57,7 @@ Ollama documenta salidas sujetas a JSON Schema y validación posterior. Eso perm
 
 ## WhatsApp como adaptador y dependencia externa
 
-La integración usará WhatsApp Business Platform. La configuración concreta se comprobará en la cuenta del alumno antes de comprometer su entrega. El webhook se verificará y el núcleo TCP permanecerá privado.
+La integración usará WhatsApp Business Platform. El intento de prueba en la cuenta del alumno quedó bloqueado por error 131031 y restricción que solicita verificación del negocio. No hubo intercambio de mensajes. Se consultará si puede quedar como ampliación condicionada; no se da esa postergación por aprobada. El webhook se verificará y el núcleo TCP permanecerá privado.
 
 Los mensajes entrantes incluirán su identificador externo y remitente en el protocolo. La aceptación quedará persistida antes del acuse; los reenvíos reutilizarán esa aceptación. El adaptador enviará resúmenes y traducirá comandos simples de revisión y confirmación.
 

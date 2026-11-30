@@ -96,4 +96,4 @@ Se ejecutó una prueba aislada con nombre de proyecto único y `--env-file /dev/
 
 Al terminar se eliminaron exclusivamente el proyecto y los volúmenes temporales de esa prueba. No se usaron las bases locales del alumno. Además, la prueba inicial de la imagen verificó UID 10001 y ejecución sin `.env` en `/app`.
 
-Estas comprobaciones de infraestructura son independientes de los 92 tests Python ya existentes. M2 todavía debe implementar tareas Celery, interpretación, revisión y confirmación. El cierre de #9 queda sujeto a revisión y merge del PR; no se registra por ello aprobación docente.
+Estas comprobaciones de infraestructura son independientes de los 92 tests Python ya existentes. M2 todavía debe implementar tareas Celery, interpretación, revisión y confirmación. El PR #28 de #9 está mergeado; esto no registra aprobación docente del tema ni del alcance.

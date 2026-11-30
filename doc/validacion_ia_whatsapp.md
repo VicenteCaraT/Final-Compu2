@@ -1,17 +1,17 @@
 # Plan de viabilidad de IA y WhatsApp
 
-**Estado:** pruebas iniciales de Gemini realizadas; acceso a WhatsApp pendiente. Ver [evaluación de API](evaluacion_api.md).
+**Estado:** pruebas iniciales de Gemini realizadas; prueba de WhatsApp bloqueada por restricción de Meta y decisión docente pendiente. Ver [evaluación de API](evaluacion_api.md).
 
 **Issues:** #3 y #4.  
 **Fecha de preparación:** 29 de noviembre de 2026.
 
-Este documento prepara las comprobaciones de dependencias externas. La implementación y las pruebas de código comenzarán tras la aprobación docente. No se incorporarán credenciales a documentos, capturas, commits ni issues.
+Este documento prepara las comprobaciones de dependencias externas. La aprobación docente sigue pendiente. Se adelantaron el prototipo de M1 y las pruebas de acceso descritas; se presentan para revisar y ajustar el alcance, sin dar aprobación por obtenida. No se incorporarán credenciales a documentos, capturas, commits ni issues.
 
 ## 1. Decisiones pendientes del alumno
 
 - IA: el alumno eligió API externa; Gemini respondió a dos pedidos ficticios con el modelo `gemini-3.5-flash-lite`.
 - Equipo definitivo para ejecutar la demostración.
-- Acceso a una cuenta Meta Developers y al entorno de WhatsApp.
+- Resolución del alcance de WhatsApp: cuenta y app creadas, pero cuenta de prueba restringida por Meta.
 - Observaciones y aprobación de los docentes.
 
 La suscripción a una aplicación de chat no se tomará como prueba de que existe una credencial o cuota de API. Tampoco se dará por disponible un número de prueba hasta comprobarlo en la cuenta.
@@ -35,9 +35,15 @@ La elección requiere salida validable, preservación de datos faltantes, latenc
 
 ## 3. Acceso y prueba de WhatsApp
 
+### Situación observada antes de la consulta
+
+El alumno creó la app y el portfolio de prueba e intentó enviar un mensaje. El evento reportó `131031: Business Account locked`; la interfaz mostró la cuenta restringida y solicitó verificación del negocio. El alumno no tiene un negocio para completar ese trámite. No se logró el intercambio de mensajes y no hay webhook integrado.
+
+Estos datos describen la situación de esta cuenta, sin afirmar que todo proyecto de prueba requiera las mismas condiciones. Se propone consultar si WhatsApp puede quedar como ampliación y priorizar el flujo completo por CLI. Esa decisión no está aprobada todavía. No se incluyen teléfonos, tokens ni datos personales en esta evidencia.
+
 ### Preparación
 
-- [ ] Comprobar cuenta y acceso al producto de WhatsApp en Meta.
+- [x] Comprobar cuenta y acceso al producto de WhatsApp en Meta: app creada, cuenta de prueba restringida.
 - [ ] Verificar recursos de prueba y destinatarios permitidos en esa cuenta.
 - [ ] Identificar credenciales, identificadores y versión de API vigente mediante documentación oficial.
 - [ ] Definir endpoint HTTPS público temporal y mantener privado el núcleo TCP.
@@ -64,14 +70,14 @@ Esta prueba comprueba conectividad, no el flujo completo de pedidos. Las pruebas
 | `WHATSAPP_API_VERSION` | Versión explícita validada en la cuenta |
 | `WHATSAPP_WEBHOOK_URL` | Dirección HTTPS de la demostración |
 
-Son nombres propuestos para nuestra configuración, no una afirmación de que todas las cuentas ya estén habilitadas. La configuración de IA se definirá al elegir proveedor. `.env.example` se incorporará en la issue de estructura con valores vacíos o ficticios.
+Son nombres propuestos para nuestra configuración, no una afirmación de que todas las cuentas ya estén habilitadas. La configuración de Gemini ya está documentada en evaluacion_api.md. `.env.example` contiene los nombres de configuración y valores de ejemplo; las credenciales reales permanecen fuera de Git.
 
 ## 4. Registro de decisión
 
 | Dependencia | Situación actual | Evidencia necesaria para cerrar |
 |---|---|---|
-| Modelo de IA | Gemini y gemini-3.5-flash-lite elegidos; dos pruebas reales satisfactorias | Evidencia en evaluacion_api.md y resultado_gemini.json; revisión/merge de los cambios y seguimiento de aprobación docente |
-| WhatsApp | Acceso y recursos no comprobados | Envío y recepción real o acuerdo docente documentado de postergación |
+| Modelo de IA | Gemini y gemini-3.5-flash-lite elegidos; dos pruebas reales satisfactorias, evidencia mergeada | Integración en M2 y seguimiento de aprobación global; #3 cerrada |
+| WhatsApp | Prueba bloqueada por Meta: error 131031 y cuenta restringida | Envío y recepción real si se habilita, o acuerdo docente documentado de postergación |
 
 Si Meta bloquea el acceso, registrar el impedimento y plantear el recorte al profesor; no cerrar #4 declarando una prueba simulada como real. La demostración de consola seguirá disponible cuando esté implementada.
 

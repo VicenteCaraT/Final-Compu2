@@ -2,7 +2,7 @@
 
 **Materia:** Computación II — Universidad de Mendoza — 2026  
 **Estado:** Propuesta para revisión y aprobación docente  
-**Entrega propuesta para revisión:** 8 de diciembre de 2026  
+**Objetivo de código completo y aprobado, a confirmar con el docente:** 8 de diciembre de 2026\
 **Mesa prevista:** 15 de diciembre de 2026
 
 Documentación complementaria: [contratos de comunicación y datos](diseno_y_contratos.md), [decisiones de diseño](../INFO.md), [viabilidad de IA y WhatsApp](validacion_ia_whatsapp.md) y [seguimiento de M0](seguimiento_m0.md).
@@ -12,6 +12,16 @@ Documentación complementaria: [contratos de comunicación y datos](diseno_y_con
 Se propone desarrollar una aplicación cliente-servidor que reciba pedidos escritos en lenguaje natural desde clientes por consola y, en una segunda etapa, desde WhatsApp. Los mensajes se interpretarán mediante inteligencia artificial y se convertirán en pedidos estructurados que el usuario pueda revisar y confirmar.
 
 El caso de uso será una ferretería con un catálogo reducido de productos. El objetivo es reducir el trabajo de transcripción e identificar información incompleta antes de registrar un pedido definitivo.
+
+### Estado para la consulta del 1 de diciembre
+
+Ya se adelantó un prototipo técnico con CLI, TCP concurrente, SQLite por un proceso hijo, colas IPC y despliegue con Docker Compose. Se verificaron creación, consulta, idempotencia, reinicio y cierre; la última ejecución de la suite Python aprobó 92 tests y Docker se comprobó por separado.
+
+Gemini se eligió como API externa y se probó en dos casos aislados, sin integrarlo todavía al flujo de pedidos. Celery, la validación de negocio, la revisión y la confirmación siguen pendientes. Los pedidos actuales permanecen en `recibido`.
+
+La cuenta de prueba de WhatsApp quedó restringida por Meta con error 131031 y solicitud de verificación de negocio. El alumno no dispone de un negocio para completar ese trámite; se solicita acordar con el profesor si el canal puede quedar como ampliación condicionada. La aprobación del tema y ese recorte todavía no están registrados.
+
+La [guía de consulta](guia_consulta_docente.md) contiene el guion, el estado de cada requisito, los comandos de demostración y las decisiones que se necesitan del docente.
 
 ## 2. Problema que se busca resolver
 
@@ -86,9 +96,11 @@ Las colas serán acotadas para limitar la acumulación de trabajo; si se alcanza
 
 Los workers de Celery ejecutarán la interpretación y devolverán una extracción estructurada. El servidor consultará los resultados, aplicará las reglas de validación y solicitará su almacenamiento. Los workers no accederán directamente a SQLite.
 
-La selección del modelo y su ejecución local o mediante API se resolverán al inicio según los recursos disponibles. La integración quedará encapsulada para permitir pruebas con respuestas controladas, además de pruebas con el modelo real.
+Se eligió Gemini mediante API externa, con `gemini-3.5-flash-lite` como modelo inicial evaluado. Dos extracciones reales están registradas en [evaluacion_api.md](evaluacion_api.md); todavía no se integró la interpretación con Celery ni con el flujo TCP. La integración quedará encapsulada para permitir pruebas con respuestas controladas, además de pruebas con el modelo real.
 
 ### Integración de WhatsApp
+
+**Situación observada:** se creó la aplicación de prueba, pero Meta devolvió `131031: Business Account locked` y mostró la cuenta restringida, solicitando verificar el negocio. No se logró el intercambio de mensajes. El flujo descrito a continuación es una propuesta condicionada a acceso y acuerdo docente. Se plantea priorizar el flujo completo por CLI y consultar si WhatsApp puede quedar como ampliación.
 
 Se propone utilizar la API oficial de WhatsApp Business Platform, comenzando por su entorno de prueba. Antes de comprometer la integración como parte obligatoria de la entrega, se comprobará el acceso a ese entorno y la posibilidad de enviar y recibir un mensaje real de prueba.
 
@@ -226,7 +238,7 @@ Las reglas de validación y la idempotencia se probarán con casos controlados. 
 
 ## 10. Plan de desarrollo y entregables
 
-El desarrollo comenzará una vez aprobado el tema y se realizará mediante commits incrementales.
+La aprobación docente sigue pendiente. Se adelantó un prototipo técnico por decisión del alumno para revisar decisiones sobre una base ejecutable, con commits incrementales. La consulta debe confirmar o ajustar el alcance antes de continuar las funcionalidades de M2 y decidir el tratamiento de WhatsApp.
 
 | Etapa | Resultado esperado |
 |---|---|
@@ -238,10 +250,10 @@ El desarrollo comenzará una vez aprobado el tema y se realizará mediante commi
 | Flujo completo | Revisión, corrección, confirmación y consulta de pedidos |
 | Adaptador de WhatsApp | Webhook, cliente TCP, respuestas y confirmación por mensajes |
 | Integración y pruebas | Contenedores, manejo de errores, eventos duplicados y mediciones |
-| Entrega para revisión | Código y documentación completos, con objetivo del 8 de diciembre |
+| Revisión y aprobación del código | Versión completa revisada y aprobada como máximo el 8 de diciembre para la mesa del 15, con fecha de revisión a acordar |
 | Preparación de la defensa | Correcciones docentes y práctica de explicación y modificaciones antes del 15 de diciembre |
 
-El cronograma se ajustará según la aprobación del tema. Se priorizará completar el núcleo por consola y comprobar temprano el acceso a Meta para evitar que la configuración externa impida entregar una versión funcional. Cualquier recorte de la etapa WhatsApp se acordará con los docentes y se registrará en el repositorio antes de la entrega.
+Los requisitos exigen la aplicación completa y aprobada al menos una semana antes de la mesa: enviar el repositorio el 8/12 no equivale por sí solo a cumplir esa condición. Se acordará una revisión con margen para correcciones. El cronograma se ajustará según la aprobación del tema. Se priorizará completar el núcleo por consola y comprobar temprano el acceso a Meta para evitar que la configuración externa impida entregar una versión funcional. Cualquier recorte de la etapa WhatsApp se acordará con los docentes y se registrará en el repositorio antes de la entrega.
 
 El repositorio del proyecto incluirá:
 
@@ -253,4 +265,6 @@ El repositorio del proyecto incluirá:
 
 ## 11. Presentación breve para la consulta docente
 
-> Quiero desarrollar un sistema para una ferretería que reciba pedidos escritos informalmente y use IA para convertirlos en pedidos estructurados. El usuario revisaría los productos y cantidades antes de confirmar. El núcleo tendría clientes TCP concurrentes, un servidor con asyncio, un proceso de persistencia comunicado por IPC y workers Celery para interpretar mensajes. Primero completaría el flujo por consola y después incorporaría un adaptador de WhatsApp con FastAPI que use el mismo protocolo TCP. La integración se probaría con el entorno de Meta y dependería de comprobar su acceso al inicio. Quisiera revisar el alcance y la justificación de cada componente antes de empezar a programar.
+> Estoy preparando un sistema para una ferretería que reciba pedidos escritos informalmente y use IA para extraer productos, cantidades y unidades. El usuario revisaría el resultado antes de confirmar. Adelanté un prototipo con CLI, servidor TCP asíncrono, persistencia SQLite en un proceso comunicado por IPC y Docker Compose; ya puedo mostrar creación, consulta y persistencia. La siguiente etapa es integrar Celery y Gemini, validar el catálogo y completar revisión y confirmación. WhatsApp quedó bloqueado por una restricción de Meta, así que quiero acordar si puede quedar como ampliación y concentrar el final en el flujo completo por consola. Quisiera revisar la justificación de cada componente, el alcance y la fecha de aprobación del código para la mesa del 15 de diciembre.
+
+Ver el [guion de consulta y demostración](guia_consulta_docente.md) para preparar la exposición y registrar las preguntas.
