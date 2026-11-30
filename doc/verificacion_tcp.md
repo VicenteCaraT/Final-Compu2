@@ -2,6 +2,8 @@
 
 **Issue:** #6. Fecha: 29 de noviembre de 2026.
 
+Este documento conserva la evidencia de la etapa de transporte aislado. Desde #8, la CLI conecta el servidor con SQLite: salud informa `ready` y crear/consultar operan sobre datos persistidos. El handler sin recursos IPC se conserva para tests de transporte. Ver el comportamiento actual y las pruebas integradas en [verificación de IPC](verificacion_ipc.md).
+
 ## Comportamiento implementado
 
 El servidor utiliza `asyncio.start_server`, una tarea por conexión y procesamiento secuencial de mensajes dentro de cada conexión. El formato es JSON UTF-8 terminado en LF, con límite de 65.536 bytes incluido el delimitador.
@@ -53,7 +55,7 @@ Esta comprobación valida los puntos de entrada reales y el manejo básico de se
 
 El cierre detiene primero las nuevas conexiones, cancela y espera las tareas de clientes y finalmente espera el cierre del servidor. Cada writer se cierra con espera acotada; una cancelación o un error de cierre aborta su transporte y libera su registro. Esto evita esperar indefinidamente al listener mientras sus clientes siguen abiertos.
 
-No se ha implementado todavía el apagado completo de Redis, workers o persistencia: corresponde a sus integraciones y a #17.
+En esta etapa de #6 no se implementó el apagado de servicios adicionales. El cierre del proceso de persistencia se incorporó en #8 y se documenta en [verificación de IPC](verificacion_ipc.md); Redis y workers siguen pendientes de sus integraciones y de #17.
 
 ## Referencias
 

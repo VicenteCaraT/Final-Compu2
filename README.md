@@ -2,7 +2,7 @@
 
 Propuesta de sistema de recepción y validación de pedidos de ferretería con inteligencia artificial y una integración prevista con WhatsApp.
 
-**Estado:** servidor TCP asíncrono y cliente CLI disponibles (M1, paso 2). Persistencia e interpretación pendientes. La aprobación docente de M0 continúa sin registrar.
+**Estado:** servidor TCP asíncrono, cliente CLI y persistencia SQLite mediante un proceso hijo y colas IPC disponibles (M1, paso 4). Creación y consulta de pedidos, idempotencia y cierre coordinado verificados con 92 tests. Docker e interpretación con IA pendientes. La aprobación docente de M0 continúa sin registrar.
 
 ## Primeros comandos
 
@@ -21,7 +21,13 @@ PYTHONPATH=src python3 -m pedidos servidor
 PYTHONPATH=src python3 -m pedidos cliente salud
 ```
 
-Los comandos `cliente enviar "..."` y `cliente consultar UUID` ya transmiten solicitudes; por ahora responden que la persistencia está pendiente (#7/#8). Ver [instalación y uso](INSTALL.md) y [verificación de TCP](doc/verificacion_tcp.md).
+Para guardar un pedido:
+
+```bash
+PYTHONPATH=src python3 -m pedidos cliente enviar "Dos bolsas de cemento" --idempotency-key demo-1
+```
+
+Copiar el `data.order_id` devuelto y usarlo en `cliente consultar UUID_DEL_PEDIDO`. El `request_id` identifica la solicitud, no el pedido. Repetir el mismo envío con la misma clave devuelve el pedido existente. Los pedidos permanecen en `recibido` hasta implementar M2. Ver [instalación y uso](INSTALL.md) y [verificación de IPC](doc/verificacion_ipc.md).
 
 ## Documentación
 
@@ -32,6 +38,7 @@ Los comandos `cliente enviar "..."` y `cliente consultar UUID` ya transmiten sol
 - [Seguimiento de M0](doc/seguimiento_m0.md): avances y condiciones para cerrar la primera milestone.
 
 - [Plan de M1](doc/plan_m1.md): pasos de implementación y evidencia de cierre.
+- [Verificación de IPC](doc/verificacion_ipc.md): arquitectura, pruebas, reinicio y cierre por señales.
 
 ## Planificación
 

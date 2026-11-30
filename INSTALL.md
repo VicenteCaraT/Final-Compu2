@@ -2,7 +2,7 @@
 
 ## Estado actual
 
-Servidor TCP con `asyncio`, cliente de consola, framing JSON por línea y consulta de salud disponibles. SQLite e IPC se integrarán en #7 y #8. Por ahora enviar o consultar un pedido devuelve `DEPENDENCY_UNAVAILABLE`: no se guarda ni se inventa un pedido.
+Servidor TCP con `asyncio`, cliente de consola y persistencia SQLite disponibles. Un proceso hijo inicializa la base y atiende operaciones mediante dos colas IPC. Se pueden crear y consultar pedidos propios, repetir envíos sin duplicarlos y recuperar pedidos después de reiniciar. La interpretación con IA todavía no se ejecuta: el estado permanece en `recibido`.
 
 ## Requisitos e instalación
 
@@ -30,17 +30,22 @@ En otra terminal, con su entorno activado:
 
 ```bash
 pedidos cliente --host 127.0.0.1 --port 9000 salud
-pedidos cliente --host 127.0.0.1 --port 9000 enviar "Dos bolsas de cemento de 50 kg"
-pedidos cliente --host 127.0.0.1 --port 9000 consultar 11111111-1111-4111-8111-111111111111
+pedidos cliente --host 127.0.0.1 --port 9000 enviar "Dos bolsas de cemento de 50 kg" --idempotency-key demo-1
 ```
 
-`salud` devuelve JSON con `ok: true`, transporte TCP y persistencia pendiente. Los otros dos comandos prueban el transporte de solicitudes reales, pero devuelven `ok: false` porque todavía falta persistencia.
+`salud` devuelve JSON con `ok: true`, `transport: "tcp"` y `persistence: "ready"` después de una operación IPC real. El envío devuelve `data.order_id`, `status: "recibido"` y `revision: 1`. Copiar ese `order_id` y consultar:
 
-El cliente imprime la clave de idempotencia de `enviar` en stderr. Cuando se integre persistencia, un reintento de la misma acción deberá reutilizarla con `enviar "..." --idempotency-key CLAVE`. Cada solicitud tiene además su propio `request_id` para correlacionar la respuesta.
+```bash
+pedidos cliente --host 127.0.0.1 --port 9000 consultar UUID_DEL_PEDIDO
+```
+
+Reemplazar `UUID_DEL_PEDIDO` por el identificador recibido, no por el `request_id`. La consulta devuelve `order_id`, `status`, `revision`, `text` y `created_at`. Un identificador inexistente o de otro remitente produce `ORDER_NOT_FOUND`. Mantener el mismo `--sender-id` entre envío y consulta; por defecto es `terminal-1`.
+
+El cliente imprime la clave de idempotencia de `enviar` en stderr. Si no se proporciona, genera una nueva. Para reintentar la misma acción, reutilizarla con el mismo texto y remitente: `enviar "..." --idempotency-key CLAVE`. La misma clave con contenido distinto produce `IDEMPOTENCY_CONFLICT`. Una nueva compra, aunque tenga el mismo texto, debe usar otra clave. Cada solicitud tiene además su propio `request_id` para correlacionar la respuesta.
 
 Las opciones de conexión del cliente van antes del subcomando `salud`, `enviar` o `consultar`. Las acciones de corrección/confirmación se incorporarán en #13.
 
-El servidor se detiene con Ctrl+C o SIGTERM en Linux. Cierra el listener y cancela las conexiones activas; la espera de tareas de negocio y el cierre completo de todos los servicios se ampliarán en #17.
+El servidor se detiene con Ctrl+C o SIGTERM dirigido al padre en Linux. Cierra el listener y las conexiones, cancela el lector de respuestas y envía el centinela `None` al hijo para que cierre SQLite. El hijo ignora SIGINT para que Ctrl+C en la terminal no interrumpa su espera en la cola. El apagado de workers y servicios futuros se ampliará en #17. Para comprobar durabilidad, reiniciar el servidor con la misma ruta y repetir la consulta.
 
 ## Ayuda y configuración
 
@@ -54,12 +59,12 @@ pedidos cliente --mostrar-config
 pedidos servidor --idle-timeout 30 --max-connections 10 --mostrar-config
 ```
 
-`--mostrar-config` no abre sockets ni SQLite. La ruta SQLite se conserva como configuración para #7/#8; el servidor TCP actual no abre ese archivo.
+`--mostrar-config` no abre sockets ni SQLite. Al ejecutar `servidor`, el hijo crea la base, las tablas, el catálogo y los alias si corresponde. La ruta predeterminada es `data/pedidos.sqlite3`, relativa al directorio de ejecución; puede cambiarse con `servidor --db-path RUTA`. No ejecutar dos servidores sobre el mismo archivo: esta versión contempla un único proceso propietario de SQLite.
 
-La precedencia es argumentos CLI, entorno y valores predeterminados. `.env` no se carga automáticamente. Bash permite cargar un archivo local revisado:
+La precedencia es argumentos CLI, entorno y valores predeterminados. `.env` no se carga automáticamente. Bash permite cargar un archivo local revisado. Crear `.env` desde el ejemplo solo si todavía no existe; conservar las claves y valores que ya se hayan guardado:
 
 ```bash
-cp .env.example .env
+cp -n .env.example .env
 set -a
 source .env
 set +a
@@ -75,7 +80,7 @@ PEDIDOS_PORT=9100 pedidos servidor --mostrar-config
 ## Códigos de salida
 
 - `0`: configuración, ayuda, respuesta satisfactoria o cierre normal por señal manejada.
-- `1`: error de conexión, timeout, protocolo o respuesta `ok: false` del servidor.
+- `1`: error de conexión, timeout, protocolo, persistencia o respuesta `ok: false` del servidor.
 - `2`: argumentos inválidos o acción obligatoria ausente.
 - `130`: interrupción por Ctrl+C cuando la maneja el punto de entrada como KeyboardInterrupt.
 
@@ -96,8 +101,8 @@ Son comandos para terminales distintas. Las pruebas se ejecutan con:
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 
-Necesitan permiso para crear sockets locales; no requieren internet ni servicios externos. Ver [verificación de TCP](doc/verificacion_tcp.md).
+La suite actual tiene 92 tests. Necesitan permiso para crear sockets locales, procesos hijos y archivos SQLite temporales; no requieren internet ni servicios externos. La prueba de Ctrl+C al grupo utiliza señales POSIX y se omite fuera de esas plataformas. Ver [verificación de TCP](doc/verificacion_tcp.md) y [verificación de IPC](doc/verificacion_ipc.md).
 
 ## Etapas siguientes
 
-SQLite corresponde a #7, IPC a #8 y Docker Compose a #9. El flujo de interpretación y confirmación pertenece a M2. Docker, IA y WhatsApp no son necesarios para ejecutar el transporte actual.
+SQLite (#7) e IPC (#8) están implementados en esta rama. El siguiente paso de M1 es Docker Compose (#9). El flujo de interpretación y confirmación pertenece a M2. Docker, IA y WhatsApp no son necesarios para ejecutar el núcleo actual.
