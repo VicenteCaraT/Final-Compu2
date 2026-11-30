@@ -1,4 +1,4 @@
-"""Servidor de transporte; la persistencia se integra en las issues #7 y #8."""
+"""Servidor TCP asíncrono conectado a persistencia SQLite mediante IPC."""
 
 import asyncio
 import logging
@@ -126,8 +126,8 @@ class TCPServer:
     def __init__(self, config: ServerConfig, handler=dispatch_request):
         """Guarda configuración y handler y prepara registros de tareas y conexiones.
 
-        No abre sockets. El handler asíncrono puede sustituirse en tests o al
-        integrar las operaciones de persistencia.
+        No abre sockets. El handler asíncrono puede sustituirse en tests;
+        run_server lo conecta con las operaciones de persistencia.
 
         Args:
             config (ServerConfig): Dirección, puerto y límites del servidor.

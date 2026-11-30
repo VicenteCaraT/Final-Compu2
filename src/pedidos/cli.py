@@ -155,7 +155,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pedidos",
         description="Sistema de pedidos — Computación II.",
-        epilog="TCP disponible; persistencia e interpretación se incorporan en etapas posteriores.",
+        epilog="TCP y persistencia SQLite por IPC disponibles; interpretación con IA pendiente.",
         allow_abbrev=False,
     )
     commands = parser.add_subparsers(dest="role", required=True)
@@ -201,10 +201,10 @@ def build_parser() -> argparse.ArgumentParser:
     client = commands.choices["cliente"]
     actions = client.add_subparsers(dest="action")
     actions.add_parser("salud", help="Consultar el estado del transporte TCP.")
-    send = actions.add_parser("enviar", help="Enviar un texto de pedido; requiere la persistencia de #8.")
+    send = actions.add_parser("enviar", help="Guardar un texto de pedido y devolver su identificador.")
     send.add_argument("texto", type=_nonempty)
     send.add_argument("--idempotency-key", type=_nonempty, help="Conservar esta clave si se reintenta la misma acción.")
-    query = actions.add_parser("consultar", help="Consultar un pedido por UUID; requiere #8.")
+    query = actions.add_parser("consultar", help="Consultar un pedido propio por su order_id.")
     query.add_argument("order_id", type=_uuid)
     return parser
 
