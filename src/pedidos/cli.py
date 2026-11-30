@@ -24,6 +24,7 @@ from pedidos.config import (
 
 
 def _port(value: str) -> int:
+    """Convierte el argumento a entero y rechaza puertos fuera del rango 1–65535."""
     try:
         port = int(value)
     except ValueError as exc:
@@ -34,6 +35,7 @@ def _port(value: str) -> int:
 
 
 def _timeout(value: str) -> float:
+    """Convierte segundos a float y rechaza valores no positivos, infinitos o NaN."""
     try:
         timeout = float(value)
     except ValueError as exc:
@@ -44,6 +46,7 @@ def _timeout(value: str) -> float:
 
 
 def _nonempty(value: str) -> str:
+    """Quita espacios de los extremos y rechaza argumentos vacíos."""
     value = value.strip()
     if not value:
         raise argparse.ArgumentTypeError("el valor no puede estar vacío")
@@ -51,10 +54,12 @@ def _nonempty(value: str) -> str:
 
 
 def _db_path(value: str) -> Path:
+    """Valida una ruta no vacía y expande ~ sin crear archivos ni directorios."""
     return Path(_nonempty(value)).expanduser()
 
 
 def _positive_int(value: str) -> int:
+    """Valida un entero positivo para límites como la cantidad de conexiones."""
     try:
         number = int(value)
     except ValueError as exc:
@@ -65,6 +70,7 @@ def _positive_int(value: str) -> int:
 
 
 def _uuid(value: str) -> str:
+    """Valida el identificador recibido por consola y devuelve su forma UUID canónica."""
     try:
         return str(UUID(value))
     except ValueError as exc:
@@ -72,6 +78,11 @@ def _uuid(value: str) -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Construye la CLI de servidor y cliente con argparse.
+
+    Define comandos, opciones y conversiones; los argumentos explícitos tienen
+    prioridad sobre el entorno y los valores predeterminados. No inicia servicios.
+    """
     parser = argparse.ArgumentParser(
         prog="pedidos",
         description="Sistema de pedidos — Computación II.",
@@ -130,6 +141,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Ejecuta el comando solicitado y devuelve su código de salida.
+
+    Puede mostrar configuración, arrancar el servidor o enviar una solicitud TCP.
+    Devuelve 0 si funciona, 1 ante fallos operativos, 2 por argumentos inválidos
+    y 130 ante KeyboardInterrupt; argparse puede terminar mediante SystemExit.
+    """
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.role == "servidor":

@@ -12,6 +12,11 @@ logger = logging.getLogger(__name__)
 
 
 async def dispatch_request(request):
+    """Responde la salud del transporte y declara la persistencia pendiente.
+
+    Crear y consultar todavía producen DEPENDENCY_UNAVAILABLE; esta función
+    no simula pedidos guardados mientras se desarrolla la integración IPC.
+    """
     if request["command"] == "sistema.salud":
         return {"status": "ok", "transport": "tcp", "persistence": "pendiente"}
     raise ProtocolError(
@@ -23,6 +28,11 @@ async def dispatch_request(request):
 
 class TCPServer:
     def __init__(self, config: ServerConfig, handler=dispatch_request):
+        """Guarda configuración y handler y prepara registros de tareas y conexiones.
+
+        No abre sockets. El handler asíncrono puede sustituirse en tests o al
+        integrar las operaciones de persistencia.
+        """
         self.config = config
         self.handler = handler
         self._server = None
@@ -31,13 +41,20 @@ class TCPServer:
 
     @property
     def address(self):
+        """Devuelve la dirección efectiva del primer socket después de start."""
         return self._server.sockets[0].getsockname()
 
     @property
     def active_connections(self):
+        """Devuelve cuántos clientes están admitidos y aún no liberaron su writer."""
         return len(self._writers)
 
     async def start(self):
+        """Abre el listener con asyncio.start_server y devuelve esta instancia.
+
+        Configura el límite de lectura por conexión. Si no puede enlazar la
+        dirección o el puerto, propaga el error al llamador.
+        """
         self._server = await asyncio.start_server(
             self._connected, self.config.host, self.config.port,
             limit=self.config.max_frame_bytes,
@@ -45,11 +62,18 @@ class TCPServer:
         return self
 
     def _connected(self, reader, writer):
+        """Crea y registra una tarea por conexión y la retira cuando termina."""
         task = asyncio.create_task(self._handle(reader, writer))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
     async def _handle(self, reader, writer):
+        """Atiende mensajes secuenciales de un cliente sin bloquear a los demás.
+
+        Aplica el límite de conexiones, valida tramas y solicitudes y espera al
+        handler con timeout. Responde errores controlados y libera el writer y
+        su registro al desconectar, cancelar o finalizar la atención.
+        """
         admitted = False
         try:
             if len(self._writers) >= self.config.max_connections:
@@ -94,6 +118,11 @@ class TCPServer:
                     self._writers.discard(writer)
 
     async def close(self):
+        """Detiene nuevas conexiones, cancela clientes y espera sus cierres.
+
+        Espera las tareas antes del cierre final del listener para no dejarlo
+        aguardando conexiones que aún siguen abiertas. No gestiona otros servicios.
+        """
         if self._server is not None:
             self._server.close()
         tasks = list(self._tasks)
@@ -107,6 +136,11 @@ class TCPServer:
 
 
 async def run_server(config):
+    """Arranca el servidor y lo mantiene activo hasta una señal de cierre.
+
+    Registra SIGINT y SIGTERM cuando el event loop lo permite. Al salir,
+    cierra conexiones y retira los manejadores de señales instalados.
+    """
     server = await TCPServer(config).start()
     stopped = asyncio.Event()
     loop = asyncio.get_running_loop()

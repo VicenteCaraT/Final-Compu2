@@ -16,11 +16,13 @@ from pedidos.server import TCPServer
 
 class TCPTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
+        """Arranca un servidor TCP en puerto efímero y prepara el registro de clientes."""
         self.config = ServerConfig("127.0.0.1", 0, Path("unused.sqlite3"))
         self.server = await TCPServer(self.config).start()
         self.writers = []
 
     async def asyncTearDown(self):
+        """Cierra servidor y clientes y comprueba que no queden conexiones ni tareas."""
         await self.server.close()
         for writer in self.writers:
             await close_writer(writer)
@@ -29,26 +31,32 @@ class TCPTests(unittest.IsolatedAsyncioTestCase):
 
     @property
     def client(self):
+        """Construye la configuración de cliente apuntando al puerto efímero actual."""
         return ClientConfig("127.0.0.1", self.server.address[1], "terminal-test", 1.0)
 
     def request(self):
+        """Genera una solicitud válida de salud con un request_id nuevo."""
         return make_request(self.client, "sistema.salud", {})
 
     async def connect(self):
+        """Abre una conexión TCP real y registra su writer para limpiarlo al terminar."""
         reader, writer = await asyncio.open_connection(*self.server.address[:2])
         self.writers.append(writer)
         return reader, writer
 
     async def read(self, reader):
+        """Lee una respuesta JSON por línea con un timeout de un segundo para el test."""
         return json.loads(await asyncio.wait_for(reader.readline(), 1))
 
     async def restart(self, *, handler=None, **changes):
+        """Reinicia el servidor de prueba con otro handler o límites de configuración."""
         await self.server.close()
         config = replace(self.config, **changes)
         self.server = TCPServer(config) if handler is None else TCPServer(config, handler)
         await self.server.start()
 
     async def test_client_health_and_correlation(self):
+        """Comprueba salud, estado de persistencia e identificador de la respuesta."""
         request = self.request()
         result = await send_request(self.client, request)
         self.assertTrue(result["ok"])
@@ -56,10 +64,12 @@ class TCPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["data"]["persistence"], "pendiente")
 
     async def test_three_clients_while_first_handler_waits(self):
+        """Verifica que dos clientes respondan mientras un tercero mantiene su handler esperando."""
         started = asyncio.Event()
         release = asyncio.Event()
 
         async def handler(request):
+            """Retiene al cliente lento con un evento y responde a los demás inmediatamente."""
             if request["actor"]["sender_id"] == "slow":
                 started.set()
                 await release.wait()
@@ -81,6 +91,7 @@ class TCPTests(unittest.IsolatedAsyncioTestCase):
             await slow
 
     async def test_fragmented_message(self):
+        """Comprueba que una trama partida no se ejecute hasta recibir el delimitador."""
         reader, writer = await self.connect()
         frame = encode_message(self.request())
         writer.write(frame[:17])
@@ -98,6 +109,7 @@ class TCPTests(unittest.IsolatedAsyncioTestCase):
                 await asyncio.gather(read, return_exceptions=True)
 
     async def test_two_frames_in_one_write(self):
+        """Verifica dos respuestas correlacionadas cuando una escritura agrupa dos mensajes."""
         reader, writer = await self.connect()
         one, two = self.request(), self.request()
         writer.write(encode_message(one) + encode_message(two))
@@ -106,6 +118,7 @@ class TCPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.read(reader))["request_id"], two["request_id"])
 
     async def test_invalid_json_then_valid_message_same_connection(self):
+        """Comprueba que JSON inválido produzca un error sin impedir la siguiente trama válida."""
         reader, writer = await self.connect()
         writer.write(b'{bad json}\n' + encode_message(self.request()))
         await writer.drain()
@@ -115,12 +128,14 @@ class TCPTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((await self.read(reader))["ok"])
 
     async def test_invalid_utf8(self):
+        """Verifica que bytes UTF-8 inválidos reciban un error de protocolo controlado."""
         reader, writer = await self.connect()
         writer.write(b'\xff\n')
         await writer.drain()
         self.assertEqual((await self.read(reader))["error"]["code"], "INVALID_JSON")
 
     async def test_oversized_frame_with_delimiter(self):
+        """Comprueba rechazo y cierre de una trama que supera el límite contando su LF."""
         await self.restart(max_frame_bytes=512)
         reader, writer = await self.connect()
         writer.write(b'x' * 512 + b'\n')
@@ -129,6 +144,7 @@ class TCPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await asyncio.wait_for(reader.read(), 1), b'')
 
     async def test_oversized_frame_without_delimiter(self):
+        """Comprueba rechazo por tamaño aunque el cliente no haya enviado el delimitador."""
         await self.restart(max_frame_bytes=512)
         reader, writer = await self.connect()
         writer.write(b'x' * 513)
@@ -136,6 +152,7 @@ class TCPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.read(reader))["error"]["code"], "MESSAGE_TOO_LARGE")
 
     async def test_frame_boundary_counts_bytes_and_lf(self):
+        """Verifica el límite exacto en bytes y el tamaño de caracteres UTF-8 multibyte."""
         await self.restart(max_frame_bytes=512)
         reader, writer = await self.connect()
         request = self.request()
@@ -151,9 +168,11 @@ class TCPTests(unittest.IsolatedAsyncioTestCase):
             encode_message({"text": "á" * 300}, max_bytes=512)
 
     async def test_incomplete_eof_does_not_execute_handler(self):
+        """Comprueba que cerrar una trama incompleta no ejecute la operación de negocio."""
         calls = []
 
         async def handler(request):
+            """Registra invocaciones para detectar una ejecución indebida de la trama incompleta."""
             calls.append(request)
             return {}
 
@@ -166,15 +185,18 @@ class TCPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(calls, [])
 
     async def test_idle_timeout_closes_connection(self):
+        """Verifica un error de timeout y cierre al no recibir una trama en plazo."""
         await self.restart(idle_timeout=0.05)
         reader, _ = await self.connect()
         self.assertEqual((await self.read(reader))["error"]["code"], "OPERATION_TIMEOUT")
         self.assertEqual(await asyncio.wait_for(reader.read(), 1), b'')
 
     async def test_handler_timeout_and_cancellation(self):
+        """Verifica que agotar el tiempo de operación cancele el handler pendiente."""
         cancelled = asyncio.Event()
 
         async def handler(request):
+            """Espera indefinidamente y registra en finally si fue cancelado."""
             try:
                 await asyncio.Event().wait()
             finally:
@@ -186,6 +208,7 @@ class TCPTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(cancelled.is_set())
 
     async def test_connection_limit_and_slot_release(self):
+        """Comprueba BUSY por capacidad y admisión de otro cliente después de desconectar."""
         await self.restart(max_connections=1)
         first_reader, first_writer = await self.connect()
         first_writer.write(encode_message(self.request()))
@@ -200,6 +223,7 @@ class TCPTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((await send_request(self.client, self.request()))["ok"])
 
     async def test_order_commands_do_not_fake_persistence(self):
+        """Verifica que crear y consultar informen persistencia pendiente sin inventar resultados."""
         for command, payload, key in [
             ("pedido.crear", {"text": "Dos bolsas de cemento"}, str(uuid4())),
             ("pedido.consultar", {"order_id": str(uuid4())}, None),
@@ -210,10 +234,12 @@ class TCPTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(result["data"])
 
     async def test_server_close_cancels_active_handler(self):
+        """Comprueba que cerrar el servidor cancele un handler activo y cierre su conexión."""
         started = asyncio.Event()
         cancelled = asyncio.Event()
 
         async def handler(request):
+            """Señala su inicio y registra su cancelación mientras espera un evento sin activar."""
             started.set()
             try:
                 await asyncio.Event().wait()
@@ -230,9 +256,11 @@ class TCPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await asyncio.wait_for(reader.read(), 1), b'')
 
     async def test_client_timeout_closes_its_socket(self):
+        """Verifica que el timeout del cliente también cierre su conexión con un servidor silencioso."""
         disconnected = asyncio.Event()
 
         async def silent(reader, writer):
+            """Acepta datos sin responder y detecta el EOF enviado al cerrar el cliente."""
             try:
                 await reader.read()
                 disconnected.set()
@@ -250,7 +278,9 @@ class TCPTests(unittest.IsolatedAsyncioTestCase):
             await srv.wait_closed()
 
     async def test_client_rejects_wrong_response_id(self):
+        """Comprueba que el cliente rechace una respuesta asociada a otro request_id."""
         async def wrong_id(reader, writer):
+            """Devuelve una respuesta bien formada con un UUID distinto al de la solicitud."""
             try:
                 request = json.loads(await reader.readline())
                 writer.write(encode_message({"version": 1, "request_id": str(uuid4()), "ok": True, "data": {}, "error": None}))
@@ -269,9 +299,11 @@ class TCPTests(unittest.IsolatedAsyncioTestCase):
 
 class MessageTests(unittest.TestCase):
     def request(self):
+        """Crea un sobre válido de salud como base de las variantes de prueba."""
         return make_request(ClientConfig('localhost', 9000, 'test', 1), 'sistema.salud', {})
 
     def test_malformed_envelopes_have_controlled_errors(self):
+        """Comprueba errores de protocolo para sobres, campos y tipos incompatibles."""
         bad = [None, [], {}, {**self.request(), 'version': True},
                {**self.request(), 'actor': []}, {**self.request(), 'command': []},
                {**self.request(), 'extra': 1}, {**self.request(), 'payload': []}]
@@ -280,6 +312,7 @@ class MessageTests(unittest.TestCase):
                 validate_request(request)
 
     def test_duplicate_keys_nonstandard_numbers_and_deep_json(self):
+        """Verifica rechazo de claves duplicadas, NaN y estructuras anidadas incompatibles."""
         for frame in [b'{"a":1,"a":2}', b'{"a":NaN}']:
             with self.subTest(frame=frame[:40]), self.assertRaises(ProtocolError):
                 decode_message(frame)
@@ -288,6 +321,7 @@ class MessageTests(unittest.TestCase):
             validate_request(decode_message(b"[" * 2000 + b"]" * 2000))
 
     def test_invalid_order_payload_and_missing_idempotency(self):
+        """Comprueba rechazo de pedidos sin clave, identificadores inválidos y textos excesivos."""
         for message in [
             {**self.request(), 'command': 'pedido.crear', 'payload': {'text': 'hola'}},
             {**self.request(), 'command': 'pedido.consultar', 'payload': {'order_id': '123'}},

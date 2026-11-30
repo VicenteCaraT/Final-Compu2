@@ -8,6 +8,11 @@ from pedidos.protocol.streams import close_writer, read_frame, write_message
 
 
 def make_request(config, command, payload, *, idempotency_key=None):
+    """Construye y valida una solicitud con UUID nuevo y el actor de la terminal.
+
+    Incluye la clave de idempotencia recibida cuando corresponde. Devuelve el
+    sobre listo para enviar; un contenido inválido produce ProtocolError.
+    """
     request = {
         "version": 1,
         "request_id": str(uuid4()),
@@ -21,6 +26,12 @@ def make_request(config, command, payload, *, idempotency_key=None):
 
 
 async def send_request(config, request):
+    """Envía una solicitud TCP y devuelve una respuesta validada y correlacionada.
+
+    Acota conexión, escritura y lectura con el timeout del cliente. Cierra el
+    writer incluso si falla la red, vence la espera o se cancela la corrutina;
+    la limpieza puede sumar hasta un segundo al presupuesto de la solicitud.
+    """
     validate_request(request)
     writer = None
     try:
