@@ -1,0 +1,43 @@
+services:
+  nucleo:
+    build: .
+    init: true
+    environment:
+      PEDIDOS_HOST: "0.0.0.0"
+      PEDIDOS_PORT: "9000"
+      PEDIDOS_DB_PATH: /data/pedidos.sqlite3
+      PEDIDOS_IDLE_TIMEOUT: "${PEDIDOS_IDLE_TIMEOUT:-60}"
+      PEDIDOS_MAX_CONNECTIONS: "${PEDIDOS_MAX_CONNECTIONS:-20}"
+    volumes:
+      - pedidos_data:/data
+    stop_grace_period: 15s
+    healthcheck:
+      test:
+        - CMD
+        - pedidos
+        - cliente
+        - --host
+        - "127.0.0.1"
+        - --port
+        - "9000"
+        - --timeout
+        - "3"
+        - salud
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pedidos_data:
+  redis_data:
