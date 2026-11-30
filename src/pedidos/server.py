@@ -4,6 +4,8 @@ import asyncio
 import logging
 import signal
 
+from queue import Full
+from pedidos.persistence.bridge import enviar_solicitud
 from pedidos.config import ServerConfig
 from pedidos.protocol.messages import ProtocolError, decode_message, response, validate_request
 from pedidos.protocol.streams import close_writer, read_frame, write_message
@@ -11,28 +13,112 @@ from pedidos.protocol.streams import close_writer, read_frame, write_message
 logger = logging.getLogger(__name__)
 
 
-async def dispatch_request(request):
-    """Responde la salud del transporte y declara la persistencia pendiente.
-
-    Crear y consultar todavía producen DEPENDENCY_UNAVAILABLE; esta función
-    no simula pedidos guardados mientras se desarrolla la integración IPC.
+async def dispatch_request(
+    request, proceso=None, solicitudes=None, pendientes=None
+):
+    """Traduce solicitudes TCP a operaciones de persistencia IPC.
 
     Args:
-        request (dict): Solicitud ya validada por el transporte.
+        request (dict): Solicitud validada por el protocolo.
+        proceso (multiprocessing.Process | None): Hijo de persistencia.
+        solicitudes (multiprocessing.queues.Queue | None): Cola de entrada.
+        pendientes (dict[str, asyncio.Future] | None): Esperas del puente IPC.
 
     Returns:
-        dict: Estado de salud del transporte con persistencia pendiente.
+        dict: Datos de salud, creación o consulta del pedido.
 
     Raises:
-        ProtocolError: Si se solicita una operación de pedidos aún no integrada.
+        ProtocolError: Si falta persistencia o falla la operación solicitada.
+        asyncio.CancelledError: Si se cancela la atención del cliente.
     """
-    if request["command"] == "sistema.salud":
-        return {"status": "ok", "transport": "tcp", "persistence": "pendiente"}
-    raise ProtocolError(
-        "DEPENDENCY_UNAVAILABLE",
-        "La persistencia todavía no está integrada (issues #7 y #8); no se guardó ni consultó un pedido",
-        request_id=request["request_id"],
-    )
+    comando = request["command"]
+    request_id = request["request_id"]
+
+    if proceso is None or solicitudes is None or pendientes is None:
+        if comando == "sistema.salud":
+            return {
+                "status": "ok",
+                "transport": "tcp",
+                "persistence": "pendiente",
+            }
+
+        raise ProtocolError(
+            "DEPENDENCY_UNAVAILABLE",
+            "La persistencia no está conectada",
+            request_id=request_id,
+        )
+
+    if comando == "sistema.salud":
+        operacion = "catalogo.listar"
+        payload = {}
+
+    elif comando == "pedido.crear":
+        operacion = comando
+        payload = {
+            "canal": request["actor"]["channel"],
+            "remitente_id": request["actor"]["sender_id"],
+            "texto": request["payload"]["text"],
+            "clave_idempotencia": request["idempotency_key"],
+        }
+
+    elif comando == "pedido.consultar":
+        operacion = comando
+        payload = {
+            "pedido_id": request["payload"]["order_id"],
+            "canal": request["actor"]["channel"],
+            "remitente_id": request["actor"]["sender_id"],
+        }
+
+    else:
+        raise ProtocolError(
+            "UNKNOWN_COMMAND",
+            "Comando no disponible",
+            request_id=request_id,
+        )
+
+    try:
+        resultado = await enviar_solicitud(
+            proceso, solicitudes, pendientes, operacion, payload
+        )
+    except Full as error:
+        raise ProtocolError(
+            "BUSY",
+            "La persistencia está ocupada",
+            request_id=request_id,
+            retryable=True,
+        ) from error
+    except TimeoutError as error:
+        raise ProtocolError(
+            "OPERATION_TIMEOUT",
+            "Se agotó la espera de persistencia",
+            request_id=request_id,
+            retryable=True,
+        ) from error
+    except ConnectionError as error:
+        raise ProtocolError(
+            "DEPENDENCY_UNAVAILABLE",
+            "La persistencia no está disponible",
+            request_id=request_id,
+            retryable=True,
+        ) from error
+
+    if not resultado["ok"]:
+        error = resultado["error"]
+        raise ProtocolError(
+            error["code"],
+            error["message"],
+            request_id=request_id,
+            retryable=error["retryable"],
+        )
+
+    if comando == "sistema.salud":
+        return {
+            "status": "ok",
+            "transport": "tcp",
+            "persistence": "ready",
+        }
+
+    return resultado["data"]
 
 
 class TCPServer:
