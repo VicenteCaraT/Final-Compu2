@@ -5,7 +5,8 @@ import logging
 import signal
 
 from queue import Full
-from pedidos.persistence.bridge import enviar_solicitud
+from functools import partial
+from pedidos.persistence.bridge import enviar_solicitud, recibir_respuestas
 from pedidos.config import ServerConfig
 from pedidos.protocol.messages import ProtocolError, decode_message, response, validate_request
 from pedidos.protocol.streams import close_writer, read_frame, write_message
@@ -272,37 +273,73 @@ class TCPServer:
             await self._server.wait_closed()
 
 
-async def run_server(config):
-    """Arranca el servidor y lo mantiene activo hasta una señal de cierre.
-
-    Registra SIGINT y SIGTERM cuando el event loop lo permite. Al salir,
-    cierra conexiones y retira los manejadores de señales instalados.
+async def run_server(config, proceso, solicitudes, respuestas):
+    """Ejecuta el servidor TCP conectado al proceso de persistencia.
 
     Args:
-        config (ServerConfig): Configuración con la que se abrirá el servidor TCP.
+        config (ServerConfig): Configuración del servidor.
+        proceso (multiprocessing.Process): Hijo de persistencia iniciado.
+        solicitudes (multiprocessing.queues.Queue): Cola de operaciones.
+        respuestas (multiprocessing.queues.Queue): Cola de resultados.
 
     Returns:
-        None: Termina después de cerrar el servidor y retirar los manejadores instalados.
+        None: Finaliza al recibir una señal de cierre.
 
     Raises:
-        OSError: Si no se puede iniciar el listener.
-        asyncio.CancelledError: Si se cancela la ejecución; igualmente se cierra el servidor.
+        OSError: Si falla el inicio del servidor.
+        ConnectionError: Si se pierde el proceso de persistencia.
+        RuntimeError: Si el lector termina inesperadamente.
+        asyncio.CancelledError: Si se cancela la ejecución.
     """
-    server = await TCPServer(config).start()
+    pendientes = {}
+    handler = partial(
+        dispatch_request,
+        proceso=proceso,
+        solicitudes=solicitudes,
+        pendientes=pendientes,
+    )
+    server = TCPServer(config, handler)
     stopped = asyncio.Event()
     loop = asyncio.get_running_loop()
     installed = []
+    tareas = []
+    
     try:
+        lector = asyncio.create_task(
+            recibir_respuestas(proceso, respuestas, pendientes)
+        )
+        espera_cierre = asyncio.create_task(stopped.wait())
+        tareas.extend([lector, espera_cierre])
+        
+        await server.start()
+
         for sig in (signal.SIGINT, signal.SIGTERM):
             try:
                 loop.add_signal_handler(sig, stopped.set)
                 installed.append(sig)
             except NotImplementedError:
-                # asyncio.run sigue manejando Ctrl+C en plataformas sin este soporte.
                 pass
-        logger.warning("Servidor TCP escuchando en %s:%s", *server.address[:2])
-        await stopped.wait()
+        
+        logger.warning(
+            "Servidor TCP escuchando en %s:%s", *server.address[:2]
+        )
+        
+        terminados, _ = await asyncio.wait(
+            tareas,
+            return_when=asyncio.FIRST_COMPLETED,
+        )
+        
+        if lector in terminados:
+            await lector
+            raise RuntimeError("El lector de persistencia terminó")
+        
     finally:
-        await server.close()
-        for sig in installed:
-            loop.remove_signal_handler(sig)
+        try:
+            await server.close()
+        finally:
+            for tarea in tareas:
+                tarea.cancel()
+            await asyncio.gather(*tareas, return_exceptions=True)
+            
+            for sig in installed:
+                loop.remove_signal_handler(sig)
