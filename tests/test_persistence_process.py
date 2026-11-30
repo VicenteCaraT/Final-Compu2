@@ -14,7 +14,14 @@ from pedidos.persistence.process import ejecutar_persistencia
 
 class PersistenceProcessTests(unittest.TestCase):
     def setUp(self):
-        """Arranca un hijo con spawn y colas acotadas y espera su señal ready."""
+        """Arranca un hijo con spawn y colas acotadas y espera su señal ready.
+
+        Returns:
+            None: La verificación o preparación finaliza sin devolver un valor.
+
+        Raises:
+            Exception: Si falla la preparación de recursos; unittest ejecuta la limpieza registrada.
+        """
         carpeta = tempfile.TemporaryDirectory(prefix="persistencia-ipc-test-")
         self.addCleanup(carpeta.cleanup)
         self.ruta = Path(carpeta.name) / "datos" / "pedidos.sqlite3"
@@ -35,7 +42,14 @@ class PersistenceProcessTests(unittest.TestCase):
         )
 
     def cerrar(self):
-        """Termina el hijo con centinela o fuerza su cierre y libera colas del test."""
+        """Termina el hijo con centinela o fuerza su cierre y libera colas del test.
+
+        Returns:
+            None: La verificación o preparación finaliza sin devolver un valor.
+
+        Raises:
+            AssertionError: Si quedan recursos activos después del cierre esperado.
+        """
         try:
             if self.proceso.pid is not None:
                 if self.proceso.is_alive():
@@ -60,7 +74,17 @@ class PersistenceProcessTests(unittest.TestCase):
                 self.proceso.close()
 
     def enviar(self, operacion="catalogo.listar"):
-        """Encola una operación con UUID nuevo y devuelve su identificador esperado."""
+        """Encola una operación con UUID nuevo y devuelve su identificador esperado.
+
+        Args:
+            operacion (str): Operación interna que se enviará al hijo.
+
+        Returns:
+            str: UUID de la solicitud encolada.
+
+        Raises:
+            queue.Full: Si la cola de solicitudes no admite el mensaje dentro del plazo.
+        """
         operation_id = str(uuid4())
         self.solicitudes.put(
             {"operation_id": operation_id, "operation": operacion, "payload": {}},
@@ -69,7 +93,14 @@ class PersistenceProcessTests(unittest.TestCase):
         return operation_id
 
     def test_arranca_en_otro_proceso_y_prepara_la_base(self):
-        """Comprueba un PID distinto y un catálogo serializable, completo y ordenado."""
+        """Comprueba un PID distinto y un catálogo serializable, completo y ordenado.
+
+        Returns:
+            None: La verificación o preparación finaliza sin devolver un valor.
+
+        Raises:
+            AssertionError: Si el comportamiento observado no coincide con el escenario verificado.
+        """
         self.assertNotEqual(self.proceso.pid, os.getpid())
         self.assertTrue(self.proceso.is_alive())
         self.assertTrue(self.ruta.is_file())
@@ -87,7 +118,14 @@ class PersistenceProcessTests(unittest.TestCase):
         )
 
     def test_procesa_varias_solicitudes_y_conserva_sus_identificadores(self):
-        """Comprueba respuestas independientes y correlacionadas para varias solicitudes IPC."""
+        """Comprueba respuestas independientes y correlacionadas para varias solicitudes IPC.
+
+        Returns:
+            None: La verificación o preparación finaliza sin devolver un valor.
+
+        Raises:
+            AssertionError: Si el comportamiento observado no coincide con el escenario verificado.
+        """
         ids = [self.enviar() for _ in range(3)]
         respuestas = [self.respuestas.get(timeout=2) for _ in ids]
         self.assertEqual([respuesta["operation_id"] for respuesta in respuestas], ids)
@@ -99,7 +137,14 @@ class PersistenceProcessTests(unittest.TestCase):
         self.assertTrue(self.proceso.is_alive())
 
     def test_operacion_desconocida_responde_error_y_no_detiene_al_hijo(self):
-        """Verifica que una operación desconocida no impida atender la solicitud siguiente."""
+        """Verifica que una operación desconocida no impida atender la solicitud siguiente.
+
+        Returns:
+            None: La verificación o preparación finaliza sin devolver un valor.
+
+        Raises:
+            AssertionError: Si el comportamiento observado no coincide con el escenario verificado.
+        """
         operation_id = self.enviar("no.existe")
         respuesta = self.respuestas.get(timeout=2)
         self.assertEqual(respuesta["operation_id"], operation_id)
@@ -113,7 +158,14 @@ class PersistenceProcessTests(unittest.TestCase):
         self.assertTrue(respuesta["ok"])
 
     def test_centinela_cierra_el_proceso_y_los_datos_permanecen(self):
-        """Comprueba salida normal por centinela y persistencia del catálogo después del cierre."""
+        """Comprueba salida normal por centinela y persistencia del catálogo después del cierre.
+
+        Returns:
+            None: La verificación o preparación finaliza sin devolver un valor.
+
+        Raises:
+            AssertionError: Si el comportamiento observado no coincide con el escenario verificado.
+        """
         self.solicitudes.put(None, timeout=2)
         self.proceso.join(timeout=5)
         self.assertFalse(self.proceso.is_alive())

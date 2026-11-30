@@ -11,7 +11,14 @@ from pedidos.persistence import database
 
 class DatabaseTests(unittest.TestCase):
     def setUp(self):
-        """Crea una base temporal con su esquema y registra el cierre y la limpieza."""
+        """Crea una base temporal con su esquema y registra el cierre y la limpieza.
+
+        Returns:
+            None: La verificación o preparación finaliza sin devolver un valor.
+
+        Raises:
+            Exception: Si falla la preparación de recursos; unittest ejecuta la limpieza registrada.
+        """
         carpeta = tempfile.TemporaryDirectory(prefix="pedidos-test-")
         self.addCleanup(carpeta.cleanup)
         self.ruta = Path(carpeta.name) / "datos" / "pedidos.sqlite3"
@@ -20,17 +27,35 @@ class DatabaseTests(unittest.TestCase):
         database.inicializar(self.conexion)
 
     def cargar_datos(self):
-        """Carga productos y después alias sobre la conexión de esta prueba."""
+        """Carga productos y después alias sobre la conexión de esta prueba.
+
+        Returns:
+            None: La verificación o preparación finaliza sin devolver un valor.
+        """
         database.cargar_catalogo(self.conexion)
         database.cargar_aliases(self.conexion)
 
     def contar(self, tabla):
         # Los nombres provienen únicamente de los tests, no de entrada del usuario.
-        """Cuenta filas de una tabla indicada internamente por el test."""
+        """Cuenta filas de una tabla indicada internamente por el test.
+
+        Args:
+            tabla (str): Nombre de tabla constante controlado por el test.
+
+        Returns:
+            int: Número de filas de la tabla.
+        """
         return self.conexion.execute(f"SELECT COUNT(*) FROM {tabla}").fetchone()[0]
 
     def crear_pedido(self, pedido_id="pedido-1"):
-        """Inserta un pedido de prueba sin confirmar la transacción del llamador."""
+        """Inserta un pedido de prueba sin confirmar la transacción del llamador.
+
+        Args:
+            pedido_id (str): Identificador del pedido de prueba que se insertará.
+
+        Returns:
+            None: La verificación o preparación finaliza sin devolver un valor.
+        """
         self.conexion.execute(
             """INSERT INTO pedidos (id, canal, remitente_id, mensaje_original)
                VALUES (?, ?, ?, ?)""",
@@ -38,7 +63,14 @@ class DatabaseTests(unittest.TestCase):
         )
 
     def test_reinicio_sin_duplicar_ni_sobrescribir(self):
-        """Verifica que reabrir e inicializar conserve pedidos y precios sin duplicar semillas."""
+        """Verifica que reabrir e inicializar conserve pedidos y precios sin duplicar semillas.
+
+        Returns:
+            None: La verificación o preparación finaliza sin devolver un valor.
+
+        Raises:
+            AssertionError: Si el comportamiento observado no coincide con el escenario verificado.
+        """
         self.cargar_datos()
         with self.conexion:
             self.conexion.execute(
@@ -64,7 +96,14 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(self.conexion.execute("PRAGMA foreign_keys").fetchone()[0], 1)
 
     def test_carga_catalogo_revierte_todo_si_un_producto_falla(self):
-        """Comprueba rollback completo de una carga inválida y reutilización de la conexión."""
+        """Comprueba rollback completo de una carga inválida y reutilización de la conexión.
+
+        Returns:
+            None: La verificación o preparación finaliza sin devolver un valor.
+
+        Raises:
+            AssertionError: Si el comportamiento observado no coincide con el escenario verificado.
+        """
         productos = [
             ("VALIDO", "Producto válido", "unidad", 100),
             ("INVALIDO", "Unidad inválida", "litro", 100),
@@ -79,7 +118,14 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(self.contar("productos"), 20)
 
     def test_carga_aliases_revierte_si_un_producto_no_existe(self):
-        """Comprueba rollback por clave foránea y conservación de candidatos ambiguos."""
+        """Comprueba rollback por clave foránea y conservación de candidatos ambiguos.
+
+        Returns:
+            None: La verificación o preparación finaliza sin devolver un valor.
+
+        Raises:
+            AssertionError: Si el comportamiento observado no coincide con el escenario verificado.
+        """
         database.cargar_catalogo(self.conexion)
         aliases = [("nuevo", "CEM-50"), ("invalido", "NO-EXISTE")]
         with patch.object(database, "ALIASES_INICIALES", aliases):
@@ -98,7 +144,14 @@ class DatabaseTests(unittest.TestCase):
                          {"CABLE-15", "CABLE-25", "CABLE-4"})
 
     def test_inicializacion_fallida_no_deja_tablas_parciales(self):
-        """Simula SQL defectuoso y verifica que no queden tablas creadas parcialmente."""
+        """Simula SQL defectuoso y verifica que no queden tablas creadas parcialmente.
+
+        Returns:
+            None: La verificación o preparación finaliza sin devolver un valor.
+
+        Raises:
+            AssertionError: Si el comportamiento observado no coincide con el escenario verificado.
+        """
         database.cargar_catalogo(self.conexion)
         esquema_invalido = (
             "CREATE TABLE tabla_parcial (id INTEGER);"
@@ -116,7 +169,14 @@ class DatabaseTests(unittest.TestCase):
         self.assertFalse(self.conexion.in_transaction)
 
     def test_inicializacion_y_cargas_respetan_transacciones_del_llamador(self):
-        """Verifica que inicializar o cargar no confirme ni revierta trabajo pendiente ajeno."""
+        """Verifica que inicializar o cargar no confirme ni revierta trabajo pendiente ajeno.
+
+        Returns:
+            None: La verificación o preparación finaliza sin devolver un valor.
+
+        Raises:
+            AssertionError: Si el comportamiento observado no coincide con el escenario verificado.
+        """
         for funcion in (database.inicializar, database.cargar_catalogo,
                         database.cargar_aliases):
             with self.subTest(funcion=funcion.__name__):
@@ -131,7 +191,14 @@ class DatabaseTests(unittest.TestCase):
                 self.assertEqual(self.contar("pedidos"), 0)
 
     def test_items_resueltos_pendientes_y_relaciones(self):
-        """Comprueba ítems pendientes, referencias, unicidad y alcance de los borrados en cascada."""
+        """Comprueba ítems pendientes, referencias, unicidad y alcance de los borrados en cascada.
+
+        Returns:
+            None: La verificación o preparación finaliza sin devolver un valor.
+
+        Raises:
+            AssertionError: Si el comportamiento observado no coincide con el escenario verificado.
+        """
         self.cargar_datos()
         self.crear_pedido()
         insertar = """INSERT INTO items_pedido
@@ -166,7 +233,14 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(self.conexion.execute("PRAGMA foreign_key_check").fetchall(), [])
 
     def test_clave_de_operacion_unica_por_canal_y_remitente(self):
-        """Verifica la unicidad SQL por canal, remitente y clave, sin simular la lógica de reintento."""
+        """Verifica la unicidad SQL por canal, remitente y clave, sin simular la lógica de reintento.
+
+        Returns:
+            None: La verificación o preparación finaliza sin devolver un valor.
+
+        Raises:
+            AssertionError: Si el comportamiento observado no coincide con el escenario verificado.
+        """
         insertar = """INSERT INTO operaciones
             (canal, remitente_id, clave_idempotencia, comando,
              contenido_hash, resultado_json) VALUES (?, ?, ?, ?, ?, ?)"""

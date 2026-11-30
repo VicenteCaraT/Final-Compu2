@@ -13,6 +13,20 @@ def ejecutar_persistencia(ruta, solicitudes, respuestas):
     el identificador de cada operación. El centinela None termina el bucle.
     Acota a un segundo cada publicación y siempre cierra la conexión; los fallos
     no controlados finalizan el hijo para que el controlador pueda detectarlos.
+
+    Args:
+        ruta (str | Path): Ubicación de la base que abrirá exclusivamente el hijo.
+        solicitudes (multiprocessing.queues.Queue): Cola de operaciones; None indica finalizar.
+        respuestas (multiprocessing.queues.Queue): Cola para el aviso ready y las respuestas correlacionadas.
+
+    Returns:
+        None: Termina al recibir el centinela y cierra su conexión.
+
+    Raises:
+        sqlite3.Error: Si falla la inicialización o una consulta de SQLite.
+        OSError: Si falla el acceso a archivos o a los recursos IPC.
+        queue.Full: Si la cola de respuestas sigue llena después de un segundo.
+        KeyError: Si una solicitud interna no contiene los campos requeridos.
     """
     conexion = conectar(ruta)
     
