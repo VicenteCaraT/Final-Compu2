@@ -9,7 +9,18 @@ MAX_TEXT_LENGTH = 2_000
 
 class ProtocolError(Exception):
     def __init__(self, code, message, *, request_id=None, retryable=False, close=False):
-        """Crea un error con código, correlación, posibilidad de reintento y cierre."""
+        """Crea un error con código, correlación, posibilidad de reintento y cierre.
+
+        Args:
+            code (str): Código estable que identifica el error.
+            message (str): Descripción del error para el cliente.
+            request_id (str | None): Identificador de la solicitud, si pudo obtenerse.
+            retryable (bool): Indica si es razonable reintentar la operación.
+            close (bool): Indica si el servidor debe cerrar la conexión después de responder.
+
+        Returns:
+            None: Inicializa los atributos del error.
+        """
         super().__init__(message)
         self.code = code
         self.request_id = request_id
@@ -22,6 +33,14 @@ def response(request_id, *, data=None, error=None):
 
     Relaciona la respuesta con request_id y conserva data y error mutuamente
     excluyentes, evitando exponer al cliente el objeto de excepción completo.
+
+    Args:
+        request_id (str | None): Identificador de la solicitud o None en rechazos previos a su lectura.
+        data (dict | None): Datos que se incluirán si no hay error.
+        error (ProtocolError | None): Error que se convertirá al formato público del protocolo.
+
+    Returns:
+        dict: Sobre con version, request_id, ok, data y error.
     """
     return {
         "version": 1,
@@ -41,6 +60,18 @@ def encode_message(message, max_bytes=MAX_FRAME_BYTES):
 
     Rechaza NaN e infinitos y comprueba el límite sobre bytes, incluido el LF.
     Una trama excesiva produce ProtocolError con indicación de cerrar.
+
+    Args:
+        message (object): Objeto compatible con JSON que se desea serializar.
+        max_bytes (int): Tamaño máximo de la trama completa, incluido el LF.
+
+    Returns:
+        bytes: JSON UTF-8 terminado en un salto de línea.
+
+    Raises:
+        ProtocolError: Si la trama supera el máximo permitido.
+        TypeError: Si el objeto contiene valores no serializables.
+        ValueError: Si contiene números no estándar o referencias circulares.
     """
     frame = (json.dumps(message, ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
     if len(frame) > max_bytes:
@@ -49,7 +80,17 @@ def encode_message(message, max_bytes=MAX_FRAME_BYTES):
 
 
 def _unique_keys(pairs):
-    """Reconstruye objetos JSON y rechaza claves repetidas para evitar ambigüedad."""
+    """Reconstruye objetos JSON y rechaza claves repetidas para evitar ambigüedad.
+
+    Args:
+        pairs (list[tuple[str, object]]): Pares de un objeto durante la lectura JSON.
+
+    Returns:
+        dict: Objeto reconstruido sin claves repetidas.
+
+    Raises:
+        ValueError: Si una clave aparece más de una vez.
+    """
     result = {}
     for key, value in pairs:
         if key in result:
@@ -59,7 +100,14 @@ def _unique_keys(pairs):
 
 
 def _reject_constant(value):
-    """Rechaza constantes ajenas a JSON estándar, como NaN e Infinity."""
+    """Rechaza constantes ajenas a JSON estándar, como NaN e Infinity.
+
+    Args:
+        value (str): Constante no estándar encontrada por el parser JSON.
+
+    Raises:
+        ValueError: Siempre: la constante no se admite en JSON estándar.
+    """
     raise ValueError("constante JSON no válida")
 
 
@@ -68,6 +116,15 @@ def decode_message(frame):
 
     Convierte errores de codificación, parseo o recursión en INVALID_JSON.
     La validación posterior determina si el objeto es un sobre de solicitud.
+
+    Args:
+        frame (bytes): Contenido de una trama recibida, incluido su LF si corresponde.
+
+    Returns:
+        object: Valor JSON decodificado, todavía sin validar como sobre de protocolo.
+
+    Raises:
+        ProtocolError: Si los bytes, el JSON o la profundidad de decodificación son inválidos.
     """
     try:
         return json.loads(frame.decode("utf-8"), object_pairs_hook=_unique_keys, parse_constant=_reject_constant)
@@ -76,7 +133,14 @@ def decode_message(frame):
 
 
 def is_uuid(value):
-    """Indica si el valor es un string UUID en su representación canónica."""
+    """Indica si el valor es un string UUID en su representación canónica.
+
+    Args:
+        value (object): Valor que se desea comprobar.
+
+    Returns:
+        bool: True si es un string UUID canónico; False en caso contrario.
+    """
     if not isinstance(value, str):
         return False
     try:
@@ -91,6 +155,15 @@ def validate_request(message):
     Admite salud, creación y consulta; exige idempotencia para crear y controla
     campos desconocidos y límites. Devuelve el mismo objeto si es válido o lanza
     ProtocolError, correlacionado cuando el request_id recibido es utilizable.
+
+    Args:
+        message (object): JSON decodificado que debería representar una solicitud.
+
+    Returns:
+        dict: La misma solicitud después de validar su sobre y payload.
+
+    Raises:
+        ProtocolError: Si falla el formato, versión, comando, actor o payload.
     """
     if not isinstance(message, dict):
         raise ProtocolError("INVALID_REQUEST", "El mensaje debe ser un objeto")
@@ -99,7 +172,14 @@ def validate_request(message):
         raise ProtocolError("INVALID_REQUEST", "request_id debe ser un UUID canónico")
 
     def invalid(text):
-        """Lanza INVALID_REQUEST asociado al UUID de esta solicitud ya validado."""
+        """Lanza INVALID_REQUEST asociado al UUID de esta solicitud ya validado.
+
+        Args:
+            text (str): Descripción del campo o requisito de sobre inválido.
+
+        Raises:
+            ProtocolError: Siempre, con INVALID_REQUEST y el request_id de la solicitud.
+        """
         raise ProtocolError("INVALID_REQUEST", text, request_id=request_id)
 
     required = {"version", "request_id", "command", "actor", "payload"}
@@ -144,6 +224,16 @@ def validate_response(message, request_id):
 
     Permite identificador nulo solo para rechazos BUSY o timeout anteriores
     a leer la solicitud. Devuelve el mismo objeto o lanza INVALID_RESPONSE.
+
+    Args:
+        message (object): JSON decodificado recibido como respuesta.
+        request_id (str): Identificador de la solicitud que originó la respuesta.
+
+    Returns:
+        dict: La misma respuesta con su estructura y correlación verificadas.
+
+    Raises:
+        ProtocolError: Si la respuesta es inconsistente o pertenece a otra solicitud.
     """
     if not isinstance(message, dict) or set(message) != {"version", "request_id", "ok", "data", "error"}:
         raise ProtocolError("INVALID_RESPONSE", "Respuesta con sobre inválido")

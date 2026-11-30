@@ -24,7 +24,17 @@ from pedidos.config import (
 
 
 def _port(value: str) -> int:
-    """Convierte el argumento a entero y rechaza puertos fuera del rango 1–65535."""
+    """Convierte el argumento a entero y rechaza puertos fuera del rango 1–65535.
+
+    Args:
+        value (str): Puerto recibido como texto.
+
+    Returns:
+        int: Puerto entre 1 y 65535.
+
+    Raises:
+        argparse.ArgumentTypeError: Si el valor no es un entero dentro del rango permitido.
+    """
     try:
         port = int(value)
     except ValueError as exc:
@@ -35,7 +45,17 @@ def _port(value: str) -> int:
 
 
 def _timeout(value: str) -> float:
-    """Convierte segundos a float y rechaza valores no positivos, infinitos o NaN."""
+    """Convierte segundos a float y rechaza valores no positivos, infinitos o NaN.
+
+    Args:
+        value (str): Tiempo de espera en segundos.
+
+    Returns:
+        float: Tiempo finito y mayor que cero.
+
+    Raises:
+        argparse.ArgumentTypeError: Si no representa un número finito y positivo.
+    """
     try:
         timeout = float(value)
     except ValueError as exc:
@@ -46,7 +66,17 @@ def _timeout(value: str) -> float:
 
 
 def _nonempty(value: str) -> str:
-    """Quita espacios de los extremos y rechaza argumentos vacíos."""
+    """Quita espacios de los extremos y rechaza argumentos vacíos.
+
+    Args:
+        value (str): Texto que se desea validar.
+
+    Returns:
+        str: Texto sin espacios exteriores.
+
+    Raises:
+        argparse.ArgumentTypeError: Si el texto queda vacío después de quitar espacios.
+    """
     value = value.strip()
     if not value:
         raise argparse.ArgumentTypeError("el valor no puede estar vacío")
@@ -54,12 +84,33 @@ def _nonempty(value: str) -> str:
 
 
 def _db_path(value: str) -> Path:
-    """Valida una ruta no vacía y expande ~ sin crear archivos ni directorios."""
+    """Valida una ruta no vacía y expande ~ sin crear archivos ni directorios.
+
+    Args:
+        value (str): Ruta indicada por consola o por el entorno.
+
+    Returns:
+        Path: Ruta con el directorio personal expandido.
+
+    Raises:
+        argparse.ArgumentTypeError: Si la ruta está vacía.
+        RuntimeError: Si no se puede resolver el directorio personal al expandir ~.
+    """
     return Path(_nonempty(value)).expanduser()
 
 
 def _positive_int(value: str) -> int:
-    """Valida un entero positivo para límites como la cantidad de conexiones."""
+    """Valida un entero positivo para límites como la cantidad de conexiones.
+
+    Args:
+        value (str): Valor recibido para un límite numérico.
+
+    Returns:
+        int: Entero mayor que cero.
+
+    Raises:
+        argparse.ArgumentTypeError: Si no representa un entero positivo.
+    """
     try:
         number = int(value)
     except ValueError as exc:
@@ -70,7 +121,17 @@ def _positive_int(value: str) -> int:
 
 
 def _uuid(value: str) -> str:
-    """Valida el identificador recibido por consola y devuelve su forma UUID canónica."""
+    """Valida el identificador recibido por consola y devuelve su forma UUID canónica.
+
+    Args:
+        value (str): Identificador escrito en la consola.
+
+    Returns:
+        str: UUID en su representación canónica.
+
+    Raises:
+        argparse.ArgumentTypeError: Si el identificador no es un UUID válido.
+    """
     try:
         return str(UUID(value))
     except ValueError as exc:
@@ -82,6 +143,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     Define comandos, opciones y conversiones; los argumentos explícitos tienen
     prioridad sobre el entorno y los valores predeterminados. No inicia servicios.
+
+    Returns:
+        argparse.ArgumentParser: Parser con los comandos de servidor y cliente configurados.
     """
     parser = argparse.ArgumentParser(
         prog="pedidos",
@@ -146,6 +210,15 @@ def main(argv: list[str] | None = None) -> int:
     Puede mostrar configuración, arrancar el servidor o enviar una solicitud TCP.
     Devuelve 0 si funciona, 1 ante fallos operativos, 2 por argumentos inválidos
     y 130 ante KeyboardInterrupt; argparse puede terminar mediante SystemExit.
+
+    Args:
+        argv (list[str] | None): Argumentos a procesar; None utiliza los del proceso.
+
+    Returns:
+        int: Código de salida de la operación: 0, 1 o 130.
+
+    Raises:
+        SystemExit: Si se solicita ayuda o argparse detecta argumentos inválidos; en este último caso usa código 2.
     """
     parser = build_parser()
     args = parser.parse_args(argv)
