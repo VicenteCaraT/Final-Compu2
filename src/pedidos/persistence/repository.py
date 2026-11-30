@@ -108,3 +108,37 @@ def crear_pedido(
             ),
         )            
         return resultado
+    
+    
+def consultar_pedido(conexion, pedido_id, canal, remitente_id):
+    """Consulta los datos generales de un pedido de un propietario.
+
+    Args:
+        conexion (sqlite3.Connection): Conexión configurada para filas por nombre.
+        pedido_id (str): Identificador del pedido solicitado.
+        canal (str): Canal desde el que se realiza la consulta.
+        remitente_id (str): Propietario que solicita el pedido.
+
+    Returns:
+        dict | None: Datos del pedido, o None si no existe o pertenece a otro.
+
+    Raises:
+        sqlite3.Error: Si falla la consulta a SQLite.
+    """
+    fila = conexion.execute(
+        """
+        SELECT
+            id AS order_id,
+            estado AS status,
+            revision,
+            mensaje_original AS text,
+            creado_en AS created_at
+        FROM pedidos
+        WHERE id = ?
+          AND canal = ?
+          AND remitente_id = ?
+        """,
+        (pedido_id, canal, remitente_id)
+    ).fetchone()
+
+    return dict(fila) if fila is not None else None
