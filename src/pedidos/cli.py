@@ -9,9 +9,14 @@ import os
 from pathlib import Path
 import sys
 from uuid import UUID, uuid4
+from queue import Empty
 
 from pedidos.protocol.messages import ProtocolError
 
+from pedidos.persistence.controller import (
+    iniciar_persistencia,
+    cerrar_persistencia,
+)
 from pedidos.config import (
     ClientConfig,
     DEFAULT_CLIENT_TIMEOUT,
@@ -235,7 +240,17 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.role == "servidor":
             from pedidos.server import run_server
-            asyncio.run(run_server(config))
+            
+            recursos = iniciar_persistencia(config.db_path)
+            
+            try:
+                asyncio.run(run_server(config, *recursos))
+            finally:
+                cierre_correcto = cerrar_persistencia(*recursos)
+            if not cierre_correcto:
+                raise RuntimeError(
+                    "El proceso de persistencia terminó con error"
+                )
             return 0
         if args.action is None:
             parser.error("cliente requiere salud, enviar o consultar (o --mostrar-config)")
@@ -258,4 +273,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     except ProtocolError as exc:
         print(exc.code + ": " + str(exc), file=sys.stderr)
+        return 1
+    except (Empty, RuntimeError) as exc:
+        detalle = str(exc) or "No llegó la confirmación de inicio"
+        print("Error de persistencia: " + detalle, file=sys.stderr)
         return 1
