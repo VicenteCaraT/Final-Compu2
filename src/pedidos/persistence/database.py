@@ -1,6 +1,6 @@
 import sqlite3
 from pathlib import Path
-from pedidos.persistence.catalog import PRODUCTOS_INICIALES
+from pedidos.persistence.catalog import PRODUCTOS_INICIALES, ALIASES_INICIALES
 
 def conectar(ruta: str | Path) -> sqlite3.Connection:
     ruta = Path(ruta)
@@ -46,4 +46,22 @@ def cargar_catalogo(conexion: sqlite3.Connection) -> None:
             ON CONFLICT(id) DO NOTHING
             """,
             PRODUCTOS_INICIALES,
+        )
+        
+def cargar_aliases(conexion: sqlite3.Connection) -> None:
+    if conexion. in_transaction:
+        raise sqlite3.ProgrammingError(
+            "cargar alias requiere una conexión sin trasacción activa"
+        )
+        
+    with conexion:
+        conexion.executemany(
+            """
+            INSERT INTO alias_productos (
+                alias_normalizado, producto_id
+            )
+            VALUES (?, ?)
+            ON CONFLICT(alias_normalizado, producto_id) DO NOTHING
+            """,
+            ALIASES_INICIALES,
         )
