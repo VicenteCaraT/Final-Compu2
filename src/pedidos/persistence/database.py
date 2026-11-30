@@ -1,5 +1,6 @@
 import sqlite3
 from pathlib import Path
+from pedidos.persistence.catalog import PRODUCTOS_INICIALES
 
 def conectar(ruta: str | Path) -> sqlite3.Connection:
     ruta = Path(ruta)
@@ -29,3 +30,20 @@ def inicializar(conexion: sqlite3.Connection) -> None:
     except sqlite3.Error:
         conexion.rollback()
         raise
+    
+def cargar_catalogo(conexion: sqlite3.Connection) -> None:
+    if conexion. in_transaction:
+        raise sqlite3.ProgrammingError(
+            "Cargar catalogo requiere una conexión sin transacción activa"
+        )
+    with conexion:
+        conexion.executemany(
+            """
+            INSERT INTO productos (
+                id, nombre, unidad, precio_centavos
+            )
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(id) DO NOTHING
+            """,
+            PRODUCTOS_INICIALES,
+        )
