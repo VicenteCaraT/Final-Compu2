@@ -43,3 +43,16 @@ CREATE TABLE IF NOT EXISTS items_pedido (
     FOREIGN KEY (producto_id)
         REFERENCES productos(id)
 );
+
+CREATE TABLE IF NOT EXISTS operaciones (
+    canal TEXT NOT NULL
+        CHECK (canal IN ('cli', 'whatsapp')),
+    remitente_id TEXT NOT NULL,
+    clave_idempotencia TEXT NOT NULL,
+    comando TEXT NOT NULL,
+    contenido_hash TEXT NOT NULL,
+    resultado_json TEXT NOT NULL,
+    creado_en TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (canal, remitente_id, clave_idempotencia)
+);
