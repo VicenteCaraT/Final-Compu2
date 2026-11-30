@@ -56,3 +56,13 @@ CREATE TABLE IF NOT EXISTS operaciones (
 
     PRIMARY KEY (canal, remitente_id, clave_idempotencia)
 );
+
+CREATE TABLE IF NOT EXISTS alias_productos (
+    alias_normalizado TEXT NOT NULL
+        CHECK (length(trim(alias_normalizado)) > 0),
+    producto_id TEXT NOT NULL,
+
+    PRIMARY KEY (alias_normalizado, producto_id),
+    FOREIGN KEY (producto_id)
+        REFERENCES productos(id) ON DELETE CASCADE
+);
