@@ -1,3 +1,4 @@
+import signal
 import sqlite3
 from pedidos.persistence.repository import (
     ConflictoIdempotencia,
@@ -19,6 +20,7 @@ def ejecutar_persistencia(ruta, solicitudes, respuestas):
     el identificador de cada operación. El centinela None termina el bucle.
     Acota a un segundo cada publicación y siempre cierra la conexión; los fallos
     no controlados finalizan el hijo para que el controlador pueda detectarlos.
+    Ignora SIGINT para que el padre coordine el cierre mediante el centinela.
 
     Args:
         ruta (str | Path): Ubicación de la base que abrirá exclusivamente el hijo.
@@ -34,6 +36,7 @@ def ejecutar_persistencia(ruta, solicitudes, respuestas):
         queue.Full: Si la cola de respuestas sigue llena después de un segundo.
         KeyError: Si una solicitud interna no contiene los campos requeridos.
     """
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
     conexion = conectar(ruta)
     
     try:
