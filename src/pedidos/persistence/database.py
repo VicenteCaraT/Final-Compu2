@@ -14,3 +14,18 @@ def conectar(ruta: str | Path) -> sqlite3.Connection:
     except sqlite3.Error:
         conexion.close()
         raise
+    
+def inicializar(conexion: sqlite3.Connection) -> None:
+    if conexion.in_transaction:
+        raise sqlite3.ProgrammingError(
+            "Inicializar requiere una conexión sin transacción activa"
+        )
+    esquema = Path(__file__).with_name("schema.sql").read_text(
+        encoding="utf-8"
+    )
+    
+    try:
+        conexion.executescript("BEGIN;\n" + esquema + "\nCOMMIT;")
+    except sqlite3.Error:
+        conexion.rollback()
+        raise

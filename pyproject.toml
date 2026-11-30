@@ -15,3 +15,6 @@ pedidos = "pedidos.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"pedidos.persistence" = ["schema.sql"]
