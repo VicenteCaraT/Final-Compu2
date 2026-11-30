@@ -69,6 +69,10 @@ Se construyó e instaló el paquete editable en un entorno virtual temporal con 
 
 Resultado: las 21 comprobaciones pasaron. No se probaron todavía sockets, SQLite, IPC ni contenedores. El comando de instalación estándar de INSTALL.md puede descargar la herramienta de construcción cuando no esté disponible.
 
+## Resultado del paso 2
+
+Implementados servidor TCP asíncrono, cliente y framing JSON por LF. Se incorporan salud, envío y consulta; estas dos últimas operaciones informan persistencia pendiente hasta #8. La suite de transporte tiene 20 pruebas aprobadas y se comprobó la CLI en procesos separados, incluido SIGTERM. Ver [verificación TCP](verificacion_tcp.md).
+
 ## Comprobaciones de cierre de M1
 
 - Enviar y consultar un pedido desde la CLI a través del servidor TCP.

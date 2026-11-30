@@ -1,0 +1,134 @@
+"""Sobre JSON y validación de los comandos disponibles en el transporte."""
+
+import json
+from uuid import UUID
+
+MAX_FRAME_BYTES = 65_536
+MAX_TEXT_LENGTH = 2_000
+
+
+class ProtocolError(Exception):
+    def __init__(self, code, message, *, request_id=None, retryable=False, close=False):
+        super().__init__(message)
+        self.code = code
+        self.request_id = request_id
+        self.retryable = retryable
+        self.close = close
+
+
+def response(request_id, *, data=None, error=None):
+    return {
+        "version": 1,
+        "request_id": request_id,
+        "ok": error is None,
+        "data": data if error is None else None,
+        "error": None if error is None else {
+            "code": error.code,
+            "message": str(error),
+            "retryable": error.retryable,
+        },
+    }
+
+
+def encode_message(message, max_bytes=MAX_FRAME_BYTES):
+    frame = (json.dumps(message, ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
+    if len(frame) > max_bytes:
+        raise ProtocolError("MESSAGE_TOO_LARGE", "La trama supera el límite de bytes", close=True)
+    return frame
+
+
+def _unique_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("clave JSON repetida")
+        result[key] = value
+    return result
+
+
+def _reject_constant(value):
+    raise ValueError("constante JSON no válida")
+
+
+def decode_message(frame):
+    try:
+        return json.loads(frame.decode("utf-8"), object_pairs_hook=_unique_keys, parse_constant=_reject_constant)
+    except (UnicodeError, ValueError, RecursionError) as exc:
+        raise ProtocolError("INVALID_JSON", "Se requiere JSON válido en UTF-8, sin claves repetidas") from exc
+
+
+def is_uuid(value):
+    if not isinstance(value, str):
+        return False
+    try:
+        return str(UUID(value)) == value
+    except ValueError:
+        return False
+
+
+def validate_request(message):
+    if not isinstance(message, dict):
+        raise ProtocolError("INVALID_REQUEST", "El mensaje debe ser un objeto")
+    request_id = message.get("request_id")
+    if not is_uuid(request_id):
+        raise ProtocolError("INVALID_REQUEST", "request_id debe ser un UUID canónico")
+
+    def invalid(text):
+        raise ProtocolError("INVALID_REQUEST", text, request_id=request_id)
+
+    required = {"version", "request_id", "command", "actor", "payload"}
+    if not required <= message.keys() or message.keys() - required - {"idempotency_key"}:
+        invalid("Faltan campos del sobre o hay campos desconocidos")
+    if type(message["version"]) is not int or message["version"] != 1:
+        raise ProtocolError("UNSUPPORTED_VERSION", "La versión admitida es 1", request_id=request_id)
+    actor = message["actor"]
+    if not isinstance(actor, dict) or set(actor) != {"channel", "sender_id"}:
+        invalid("actor requiere channel y sender_id")
+    if actor["channel"] not in ("cli", "whatsapp"):
+        invalid("Canal de origen inválido")
+    sender = actor["sender_id"]
+    if not isinstance(sender, str) or not sender.strip() or len(sender) > 200:
+        invalid("sender_id debe tener entre 1 y 200 caracteres")
+    command = message["command"]
+    if not isinstance(command, str) or command not in {"sistema.salud", "pedido.crear", "pedido.consultar"}:
+        raise ProtocolError("UNKNOWN_COMMAND", "Comando no disponible", request_id=request_id)
+    payload = message["payload"]
+    if not isinstance(payload, dict):
+        invalid("payload debe ser un objeto")
+    valid = False
+    if command == "sistema.salud":
+        valid = not payload
+    elif command == "pedido.crear":
+        key = message.get("idempotency_key")
+        if not isinstance(key, str) or not key.strip() or len(key) > 200:
+            invalid("Crear un pedido requiere idempotency_key de hasta 200 caracteres")
+        text = payload.get("text")
+        valid = set(payload) == {"text"} and isinstance(text, str) and 0 < len(text.strip()) and len(text) <= MAX_TEXT_LENGTH
+    elif command == "pedido.consultar":
+        valid = set(payload) == {"order_id"} and is_uuid(payload.get("order_id"))
+    if not valid:
+        raise ProtocolError("INVALID_PAYLOAD", "Campos o valores de payload inválidos", request_id=request_id)
+    if command != "pedido.crear" and "idempotency_key" in message:
+        invalid("Las lecturas no reciben idempotency_key")
+    return message
+
+
+def validate_response(message, request_id):
+    if not isinstance(message, dict) or set(message) != {"version", "request_id", "ok", "data", "error"}:
+        raise ProtocolError("INVALID_RESPONSE", "Respuesta con sobre inválido")
+    if type(message["version"]) is not int or message["version"] != 1 or type(message["ok"]) is not bool:
+        raise ProtocolError("INVALID_RESPONSE", "Versión o indicador de respuesta inválido")
+    # Un rechazo previo a leer una solicitud (BUSY, por ejemplo) no tiene correlación.
+    if message["request_id"] != request_id:
+        error = message.get("error")
+        if not (message["request_id"] is None and message["ok"] is False and isinstance(error, dict) and error.get("code") in {"BUSY", "OPERATION_TIMEOUT"}):
+            raise ProtocolError("INVALID_RESPONSE", "La respuesta no corresponde a la solicitud")
+    error = message["error"]
+    if message["ok"]:
+        if error is not None or not isinstance(message["data"], dict):
+            raise ProtocolError("INVALID_RESPONSE", "Respuesta satisfactoria inconsistente")
+    elif message["data"] is not None or not isinstance(error, dict) or set(error) != {"code", "message", "retryable"}:
+        raise ProtocolError("INVALID_RESPONSE", "Respuesta de error inconsistente")
+    elif not isinstance(error["code"], str) or not isinstance(error["message"], str) or type(error["retryable"]) is not bool:
+        raise ProtocolError("INVALID_RESPONSE", "Tipos del error inválidos")
+    return message

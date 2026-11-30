@@ -6,6 +6,10 @@
 
 Este documento define decisiones para implementar el alcance propuesto. No constituye una aprobación docente ni evidencia de funcionamiento. Los ejemplos representan contratos, no respuestas de un sistema ya implementado.
 
+## Estado de implementación del transporte
+
+La issue #6 incorpora `sistema.salud`, `pedido.crear` y `pedido.consultar`. Crear y consultar responden persistencia no disponible hasta #7/#8. Los demás comandos de este documento continúan siendo contratos previstos. Ver [pruebas del transporte](verificacion_tcp.md).
+
 ## 1. Responsabilidades y límites
 
 El servidor es el único responsable de las reglas de negocio. Los clientes CLI y el adaptador de WhatsApp utilizan el mismo protocolo TCP. Los workers solo extraen información; no confirman, calculan precios ni abren SQLite.
@@ -23,7 +27,7 @@ El núcleo TCP se utilizará en localhost o en la red privada de Compose. Este p
 - El receptor reconstruirá tramas aunque TCP las divida o agrupe. Un EOF con una trama incompleta no ejecutará esa operación.
 - `request_id` será un UUID generado por el cliente para correlacionar la respuesta. No es una clave persistente de idempotencia.
 - `version` será el entero `1`. Se rechazarán versiones no soportadas.
-- Un JSON inválido recibirá un error con `request_id: null`; una trama excesiva producirá cierre de la conexión tras un error acotado si es posible.
+- Un JSON inválido recibirá un error con `request_id: null`; un rechazo previo a la lectura por capacidad o timeout también carecerá de identificador; una trama excesiva producirá cierre de la conexión tras un error acotado si es posible.
 
 Ejemplo de solicitud, mostrado con formato legible; en la red ocupará una sola línea:
 
@@ -70,6 +74,7 @@ Todos incluyen el actor y el identificador de solicitud. Los comandos de escritu
 
 | Comando | Payload | Resultado |
 |---|---|---|
+| `sistema.salud` | Objeto vacío | Estado del transporte y disponibilidad de persistencia |
 | `catalogo.listar` | Objeto vacío | Catálogo precargado con códigos, nombres, unidades, alias y precios |
 | `pedido.crear` | `text` | Identificador del pedido y estado registrado, sin esperar la IA |
 | `pedido.consultar` | `order_id` | Estado, revisión, ítems, problemas pendientes y total si es válido |

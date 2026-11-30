@@ -1,12 +1,16 @@
 """Argumentos y configuración de los puntos de entrada del proyecto."""
 
 import argparse
+import asyncio
 from dataclasses import asdict
 import json
 import math
 import os
 from pathlib import Path
 import sys
+from uuid import UUID, uuid4
+
+from pedidos.protocol.messages import ProtocolError
 
 from pedidos.config import (
     ClientConfig,
@@ -50,11 +54,28 @@ def _db_path(value: str) -> Path:
     return Path(_nonempty(value)).expanduser()
 
 
+def _positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("se requiere un entero positivo") from exc
+    if number <= 0:
+        raise argparse.ArgumentTypeError("se requiere un entero positivo")
+    return number
+
+
+def _uuid(value: str) -> str:
+    try:
+        return str(UUID(value))
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("se requiere un UUID válido") from exc
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pedidos",
         description="Sistema de pedidos — Computación II.",
-        epilog="Etapa inicial: configuración disponible; transporte TCP pendiente (#6).",
+        epilog="TCP disponible; persistencia e interpretación se incorporan en etapas posteriores.",
         allow_abbrev=False,
     )
     commands = parser.add_subparsers(dest="role", required=True)
@@ -94,13 +115,26 @@ def build_parser() -> argparse.ArgumentParser:
                 default=os.environ.get("PEDIDOS_CLIENT_TIMEOUT", str(DEFAULT_CLIENT_TIMEOUT)),
                 help="Espera máxima en segundos (PEDIDOS_CLIENT_TIMEOUT; por defecto: 10).",
             )
+    server = commands.choices["servidor"]
+    server.add_argument("--idle-timeout", type=_timeout, default=os.environ.get("PEDIDOS_IDLE_TIMEOUT", "60"), help="Espera máxima por una trama completa en segundos (por defecto: 60).")
+    server.add_argument("--max-connections", type=_positive_int, default=os.environ.get("PEDIDOS_MAX_CONNECTIONS", "20"), help="Conexiones simultáneas admitidas (por defecto: 20).")
+    client = commands.choices["cliente"]
+    actions = client.add_subparsers(dest="action")
+    actions.add_parser("salud", help="Consultar el estado del transporte TCP.")
+    send = actions.add_parser("enviar", help="Enviar un texto de pedido; requiere la persistencia de #8.")
+    send.add_argument("texto", type=_nonempty)
+    send.add_argument("--idempotency-key", type=_nonempty, help="Conservar esta clave si se reintenta la misma acción.")
+    query = actions.add_parser("consultar", help="Consultar un pedido por UUID; requiere #8.")
+    query.add_argument("order_id", type=_uuid)
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
     if args.role == "servidor":
-        config = ServerConfig(args.host, args.port, args.db_path)
+        config = ServerConfig(args.host, args.port, args.db_path,
+                              idle_timeout=args.idle_timeout, max_connections=args.max_connections)
     else:
         config = ClientConfig(args.host, args.port, args.sender_id, args.timeout)
 
@@ -108,9 +142,30 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"role": args.role, **asdict(config)}, ensure_ascii=False, default=str))
         return 0
 
-    print(
-        "El transporte TCP todavía no está implementado (issue #6). "
-        "Usá --mostrar-config para revisar la configuración.",
-        file=sys.stderr,
-    )
-    return 2
+    try:
+        if args.role == "servidor":
+            from pedidos.server import run_server
+            asyncio.run(run_server(config))
+            return 0
+        if args.action is None:
+            parser.error("cliente requiere salud, enviar o consultar (o --mostrar-config)")
+        from pedidos.client import make_request, send_request
+        if args.action == "salud":
+            request = make_request(config, "sistema.salud", {})
+        elif args.action == "enviar":
+            key = args.idempotency_key or str(uuid4())
+            print("Clave de idempotencia: " + key, file=sys.stderr)
+            request = make_request(config, "pedido.crear", {"text": args.texto}, idempotency_key=key)
+        else:
+            request = make_request(config, "pedido.consultar", {"order_id": args.order_id})
+        result = asyncio.run(send_request(config, request))
+        print(json.dumps(result, ensure_ascii=False))
+        return 0 if result["ok"] else 1
+    except KeyboardInterrupt:
+        return 130
+    except (OSError, TimeoutError) as exc:
+        print("Error de conexión o tiempo de espera: " + str(exc), file=sys.stderr)
+        return 1
+    except ProtocolError as exc:
+        print(exc.code + ": " + str(exc), file=sys.stderr)
+        return 1
