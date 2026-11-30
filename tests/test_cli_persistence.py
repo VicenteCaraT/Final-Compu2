@@ -78,11 +78,12 @@ class CLIPersistenceTests(unittest.TestCase):
 
 class CLIRealPersistenceTests(unittest.TestCase):
     @contextmanager
-    def servidor(self, ruta):
-        """Arranca la CLI real y garantiza su cierre mediante SIGTERM.
+    def servidor(self, ruta, senal=signal.SIGTERM):
+        """Arranca la CLI real y garantiza su cierre con una señal controlada.
 
         Args:
             ruta (Path): Archivo de base de datos de la prueba.
+            senal (signal.Signals): Señal de cierre; SIGINT se envía al grupo completo.
 
         Yields:
             tuple: Puerto TCP y entorno de los procesos de prueba.
@@ -100,6 +101,7 @@ class CLIRealPersistenceTests(unittest.TestCase):
             [sys.executable, "-m", "pedidos", "servidor", "--host", "127.0.0.1",
              "--port", str(puerto), "--db-path", str(ruta)],
             env=entorno, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            start_new_session=True,
         )
         try:
             with selectors.DefaultSelector() as selector:
@@ -110,7 +112,10 @@ class CLIRealPersistenceTests(unittest.TestCase):
             yield puerto, entorno
         finally:
             if proceso.poll() is None:
-                proceso.send_signal(signal.SIGTERM)
+                if senal == signal.SIGINT:
+                    os.killpg(proceso.pid, senal)
+                else:
+                    proceso.send_signal(senal)
             try:
                 _, errores = proceso.communicate(timeout=8)
             except subprocess.TimeoutExpired:
@@ -164,3 +169,22 @@ class CLIRealPersistenceTests(unittest.TestCase):
                 self.assertEqual(conexion.execute("SELECT COUNT(*) FROM pedidos").fetchone()[0], 1)
             finally:
                 conexion.close()
+
+    @unittest.skipUnless(os.name == "posix", "Requiere señales de grupo POSIX")
+    def test_ctrl_c_del_grupo_cierra_sin_traceback_y_conserva_pedido(self):
+        """Reproduce Ctrl+C sobre servidor e hijo y consulta tras reiniciar.
+
+        Returns:
+            None: Verifica salida cero, ausencia de traceback y persistencia del pedido.
+        """
+        with tempfile.TemporaryDirectory(prefix="cli-ctrl-c-") as carpeta:
+            ruta = Path(carpeta) / "pedidos.sqlite3"
+            with self.servidor(ruta, senal=signal.SIGINT) as (puerto, entorno):
+                creado = self.cliente(
+                    puerto, entorno, "enviar", "Dos bolsas de cemento",
+                    "--idempotency-key", "accion-ctrl-c",
+                )["data"]
+            with self.servidor(ruta) as (puerto, entorno):
+                consulta = self.cliente(puerto, entorno, "consultar", creado["order_id"])
+                self.assertEqual(consulta["data"]["order_id"], creado["order_id"])
+                self.assertEqual(consulta["data"]["text"], "Dos bolsas de cemento")
