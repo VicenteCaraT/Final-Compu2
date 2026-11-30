@@ -18,6 +18,13 @@ def read_settings():
 
     Admite el prefijo export y comillas exteriores, sin ejecutar el archivo
     ni expandir variables. La clave no se imprime; su ausencia genera un error.
+
+    Returns:
+        tuple[str, dict[str, str]]: Clave de API y configuración leídas de .env.
+
+    Raises:
+        OSError: Si no se puede abrir el archivo .env.
+        RuntimeError: Si no hay una clave de API configurada.
     """
     settings = {}
     for line in (REPO / '.env').read_text().splitlines():
@@ -40,6 +47,19 @@ def api(path, payload=None):
     Sin payload realiza GET y con payload envía JSON por POST. Devuelve el
     JSON recibido, limita espera y tamaño y termina con códigos 2 o 3 ante
     errores HTTP o de conexión, sin imprimir respuestas HTTP sin filtrar.
+
+    Args:
+        path (str): Ruta relativa al endpoint oficial de Gemini.
+        payload (dict | None): Datos para POST; None realiza una consulta GET.
+
+    Returns:
+        object: JSON decodificado de la respuesta de la API.
+
+    Raises:
+        RuntimeError: Si falta la clave, el timeout es inválido o la respuesta es excesiva.
+        ValueError: Si la configuración numérica o el JSON recibido son inválidos.
+        SystemExit: Con código 2 por rechazo HTTP o 3 por fallo de conexión o timeout.
+        OSError: Si no se puede leer la configuración local.
     """
     import math
     key, settings = read_settings()
@@ -70,6 +90,12 @@ def list_models():
 
     El filtro excluye variantes de imagen, audio y otras modalidades; figurar
     en esta lista no garantiza cuota ni acceso efectivo a una generación.
+
+    Returns:
+        None: Imprime los nombres de los modelos candidatos en JSON.
+
+    Raises:
+        SystemExit: Si la consulta HTTP falla; utiliza el código definido por api.
     """
     result = api('models?pageSize=1000')
     names = [x['name'].removeprefix('models/') for x in result.get('models', [])
@@ -115,6 +141,12 @@ def validate_extraction(data):
 
     Valida campos, tipos, máximo de ítems y unidades admitidas. No comprueba
     si los productos existen ni la corrección semántica o comercial del pedido.
+
+    Args:
+        data (object): Salida JSON de la extracción que se desea comprobar.
+
+    Returns:
+        bool: True si respeta los campos, tipos y límites locales; no valida el catálogo.
     """
     if not isinstance(data, dict) or set(data) != {'items', 'unparsed_fragments'}:
         return False
@@ -140,6 +172,18 @@ def probe(model):
     Solicita JSON Schema al modelo indicado, comprueba finalización y forma
     de la salida y guarda la evidencia en doc/resultado_gemini.json. Consume
     cuota o facturación real y reemplaza el resultado anterior al completar.
+
+    Args:
+        model (str): Identificador explícito del modelo que se evaluará.
+
+    Returns:
+        None: Imprime cada resultado y reemplaza el archivo de evidencia al completar.
+
+    Raises:
+        RuntimeError: Si el modelo, la finalización o la extracción no cumplen lo esperado.
+        ValueError: Si el texto generado no contiene JSON válido.
+        OSError: Si no puede leer la configuración o escribir la evidencia.
+        SystemExit: Si falla una llamada HTTP; utiliza el código definido por api.
     """
     import re
     if not re.fullmatch(r'[A-Za-z0-9._-]+', model):
