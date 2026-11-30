@@ -1,3 +1,9 @@
+import sqlite3
+from pedidos.persistence.repository import (
+    ConflictoIdempotencia,
+    crear_pedido,
+    consultar_pedido,
+)
 from pedidos.persistence.database import (
     conectar,
     inicializar,
@@ -9,7 +15,7 @@ def ejecutar_persistencia(ruta, solicitudes, respuestas):
     """Atiende solicitudes IPC como propietario de SQLite en el proceso hijo.
 
     Inicializa tablas y datos y publica ready con operation_id=None. Luego
-    consume solicitudes, lista el catálogo o responde UNKNOWN_COMMAND y conserva
+    consume solicitudes, lista el catálogo y crea o consulta pedidos conservando
     el identificador de cada operación. El centinela None termina el bucle.
     Acota a un segundo cada publicación y siempre cierra la conexión; los fallos
     no controlados finalizan el hijo para que el controlador pueda detectarlos.
@@ -23,7 +29,7 @@ def ejecutar_persistencia(ruta, solicitudes, respuestas):
         None: Termina al recibir el centinela y cierra su conexión.
 
     Raises:
-        sqlite3.Error: Si falla la inicialización o una consulta de SQLite.
+        sqlite3.Error: Si falla la inicialización de SQLite.
         OSError: Si falla el acceso a archivos o a los recursos IPC.
         queue.Full: Si la cola de respuestas sigue llena después de un segundo.
         KeyError: Si una solicitud interna no contiene los campos requeridos.
@@ -47,36 +53,80 @@ def ejecutar_persistencia(ruta, solicitudes, respuestas):
         
         while True:
             solicitud = solicitudes.get()
-            
+
             if solicitud is None:
                 break
-            operation_id = solicitud["operation_id"]
-            
-            if solicitud["operation"] == "catalogo.listar":
-                filas = conexion.execute(
-                    """
-                    SELECT id, nombre, unidad, precio_centavos
-                    FROM productos ORDER BY id
-                    """
-                ).fetchall()
-                
-                respuesta = {
-                    "operation_id": operation_id,
-                    "ok": True,
-                    "data": {"productos": [dict(fila) for fila in filas]},
-                    "error": None,
-                }
-            else:
-                respuesta = {
-                    "operation_id": operation_id,
-                    "ok": False,
-                    "data": None,
-                    "error": {
-                        "code": "UNKNOWN_COMMAND",
-                        "message": "Operación de persistencia desconocida",
-                        "retryable": False,
-                    },
-                }
+
+            respuesta = resolver_solicitud(conexion, solicitud)
             respuestas.put(respuesta, timeout=1.0)
     finally:
         conexion.close()
+
+def resolver_solicitud(conexion, solicitud):
+    """Ejecuta una operación y construye su respuesta IPC.
+
+    Args:
+        conexion (sqlite3.Connection): Conexión propiedad del proceso hijo.
+        solicitud (dict): Sobre con operation_id, operation y payload.
+
+    Returns:
+        dict: Respuesta correlacionada, satisfactoria o de error.
+
+    Raises:
+        KeyError: Si faltan identificadores obligatorios del sobre IPC.
+    """
+    operation_id = solicitud["operation_id"]
+    operacion = solicitud["operation"]
+    payload = solicitud.get("payload", {})
+    
+    datos = None
+    codigo = None
+    mensaje = None
+    
+    try:
+        if operacion == "catalogo.listar":
+            filas = conexion.execute(
+                """
+                SELECT id, nombre, unidad, precio_centavos
+                FROM productos ORDER BY id
+                """
+            ).fetchall()
+            
+            datos = {"productos": [dict(fila) for fila in filas]}
+        
+        elif operacion == "pedido.crear":
+            datos = crear_pedido(conexion, **payload)
+        
+        elif operacion == "pedido.consultar":
+            datos = consultar_pedido(conexion, **payload)
+            
+            if datos is None:
+                codigo = "ORDER_NOT_FOUND"
+                mensaje = "Pedido no encontrado"
+        
+        else:
+            codigo = "UNKNOWN_COMMAND"
+            mensaje = "Operación de persistencia desconocida"
+                
+    except ConflictoIdempotencia:
+        codigo = "IDEMPOTENCY_CONFLICT"
+        mensaje = "La clave de idempotencia tiene otro contenido"
+    
+    except sqlite3.Error:
+        codigo = "INTERNAL_ERROR"
+        mensaje = "Falló la operación de persistencia"
+        
+    except (KeyError, TypeError, ValueError):
+        codigo = "INVALID_PAYLOAD"
+        mensaje = "Datos de operación inválidos"
+    
+    return {
+        "operation_id": operation_id,
+        "ok": codigo is None,
+        "data": datos if codigo is None else None,
+        "error": None if codigo is None else {
+            "code": codigo,
+            "message": mensaje,
+            "retryable": False,
+        },      
+    }
