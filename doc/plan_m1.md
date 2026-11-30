@@ -73,6 +73,14 @@ Resultado: las 21 comprobaciones pasaron. No se probaron todavía sockets, SQLit
 
 Implementados servidor TCP asíncrono, cliente y framing JSON por LF. Se incorporan salud, envío y consulta; estas dos últimas operaciones informan persistencia pendiente hasta #8. La suite de transporte tiene 20 pruebas aprobadas y se comprobó la CLI en procesos separados, incluido SIGTERM. Ver [verificación TCP](verificacion_tcp.md).
 
+## Resultado de los pasos 3 y 4
+
+SQLite y el catálogo inicial están implementados. La integración de #8 conecta la CLI y TCP con un proceso hijo creado mediante `spawn`, dos colas acotadas y un mapa de futures correlacionados por `operation_id`. Solo el hijo abre SQLite durante la ejecución del servidor.
+
+Se verificaron creación transaccional, reintentos idempotentes, conflicto por contenido distinto, consulta por propietario y persistencia tras reinicio. El cierre por SIGTERM al padre y Ctrl+C al grupo termina sin traceback; el hijo ignora SIGINT y recibe el centinela de cierre. La suite completa tiene 92 tests aprobados. Ver [verificación de IPC](verificacion_ipc.md).
+
+El cierre de #8 requiere revisar y mergear su PR. M1 todavía no está completa: Dockerfile y Compose (#9) son el siguiente paso. La aprobación docente sigue pendiente de registro.
+
 ## Comprobaciones de cierre de M1
 
 - Enviar y consultar un pedido desde la CLI a través del servidor TCP.
