@@ -25,3 +25,21 @@ CREATE TABLE IF NOT EXISTS pedidos (
         CHECK (revision >= 1),
     creado_en TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS items_pedido (
+    pedido_id TEXT NOT NULL,
+    linea INTEGER NOT NULL CHECK (linea >= 1),
+    mencion_original TEXT NOT NULL,
+    producto_id TEXT,
+    cantidad TEXT,
+    unidad TEXT
+        CHECK (unidad IN ('unidad', 'bolsa', 'caja', 'metro')),
+    precio_unitario_centavos INTEGER
+        CHECK (precio_unitario_centavos >= 0),
+    
+    PRIMARY KEY (pedido_id, linea),
+    FOREIGN KEY (pedido_id)
+        REFERENCES pedidos(id) ON DELETE CASCADE,
+    FOREIGN KEY (producto_id)
+        REFERENCES productos(id)
+);
