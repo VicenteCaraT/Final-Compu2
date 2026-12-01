@@ -3,7 +3,10 @@
 ## Para acordar en la consulta docente
 
 - [ ] Registrar aprobación, observaciones y alcance real en `doc/propuesta_final.md` e issue #1.
-- [ ] Revisar la justificación del núcleo TCP, el proceso de persistencia y los contratos de #2.
+- [ ] Resolver la observación docente sobre persistencia: proceso hijo frente a acceso SQLite dentro del proceso servidor sin bloquear asyncio; conservar un uso de IPC justificado.
+- [ ] Acordar una tarea real para Celery y evaluar su componente de CPU frente a I/O, evitando trabajo artificial.
+- [ ] Definir una prueba de escalabilidad con el mismo conjunto de tareas y distintas cantidades de workers/concurrencia, registrando tiempo y recursos.
+- [ ] Ajustar arquitectura y contratos de #2 después de acordar esas decisiones.
 - [ ] Acordar el tratamiento de WhatsApp ante la restricción de Meta (#4).
 - [ ] Confirmar la fecha de revisión y aprobación del código completo para la mesa del 15/12.
 

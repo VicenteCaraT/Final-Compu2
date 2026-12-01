@@ -220,13 +220,22 @@ La demostración actual permite mostrar salud, creación, consulta, reintento si
 
 ## 10. Revisión y acuerdos docentes
 
-La consulta debe revisar el problema, la justificación de TCP y del proceso de persistencia, el alcance de la IA y el tratamiento de WhatsApp. Todo cambio de requisitos se registrará en Git mediante commits incrementales, manteniendo una única propuesta actualizada.
+En la consulta del 1/12/2026, según lo comunicado por el alumno, el profesor planteó revisar dos decisiones de la arquitectura:
+
+- **Persistencia:** evaluar si el proceso hijo aporta suficiente valor para esta escala o si conviene administrar SQLite desde el proceso del servidor con acceso que no bloquee el event loop. Si se elimina el hijo, deberá revisarse cómo se satisface el requisito obligatorio de IPC.
+- **Celery y escalabilidad:** fortalecer la justificación de las tareas y estudiar una carga con trabajo de CPU real que permita evaluar varios workers. Una llamada a Gemini es principalmente I/O desde el punto de vista de este sistema; no se la presentará como cómputo local intensivo. No se agregará carga artificial para aparentar escalabilidad.
+
+Estas son observaciones para analizar, no decisiones ya implementadas. La arquitectura anterior queda sujeta a esa revisión; no se ha cambiado el código ni se da aprobación definitiva por obtenida. Antes de refactorizar se debe acordar el trabajo concreto de los workers y cómo medir su comportamiento con distintas concurrencias.
+
+En el código actual se crea una tarea asyncio de atención por conexión, no un proceso. El único hijo SQLite se inicia una vez al arrancar el servidor y atiende a todos los clientes mediante las colas. La integración futura de Celery utilizará workers persistentes y un pool configurable; crear una tarea no significa crear un proceso nuevo por pedido.
+
+Todo cambio de requisitos se registrará en Git mediante commits incrementales, manteniendo una única propuesta actualizada.
 
 Para la mesa prevista del 15/12/2026, los requisitos exigen código completo y aprobado al menos una semana antes. Se debe acordar una fecha de revisión con margen para correcciones y cumplir esa condición al 8/12.
 
 | Dato | Registro |
 |---|---|
-| Fecha y docente | Pendiente |
-| Aprobación y observaciones de arquitectura | Pendiente |
+| Fecha y docente | Consulta comunicada por el alumno el 1/12/2026; nombre del docente sin consignar |
+| Aprobación y observaciones de arquitectura | Observaciones recibidas sobre persistencia y justificación/escalado de Celery; aprobación definitiva sin registrar |
 | Alcance acordado y tratamiento de WhatsApp | Pendiente |
 | Fecha de revisión de la versión completa | Pendiente |
