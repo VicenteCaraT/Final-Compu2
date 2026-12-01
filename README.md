@@ -27,7 +27,7 @@ Para guardar un pedido:
 PYTHONPATH=src python3 -m pedidos cliente enviar "Dos bolsas de cemento" --idempotency-key demo-1
 ```
 
-Copiar el `data.order_id` devuelto y usarlo en `cliente consultar UUID_DEL_PEDIDO`. El `request_id` identifica la solicitud, no el pedido. Repetir el mismo envío con la misma clave devuelve el pedido existente. Los pedidos permanecen en `recibido` hasta implementar M2. Ver [instalación y uso](INSTALL.md) y [verificación de IPC](doc/verificacion_ipc.md).
+Copiar el `data.order_id` devuelto y usarlo en `cliente consultar UUID_DEL_PEDIDO`. El `request_id` identifica la solicitud, no el pedido. Repetir el mismo envío con la misma clave devuelve el pedido existente. Los pedidos permanecen en `recibido` hasta implementar M2. Ver [instalación y uso](INSTALL.md).
 
 ## Ejecutar con Docker Compose
 
@@ -36,27 +36,22 @@ docker compose up --build -d --wait
 docker compose exec nucleo pedidos cliente --host 127.0.0.1 salud
 ```
 
-El núcleo y Redis tienen checks de salud y volúmenes persistentes. Los puertos permanecen dentro de la red de Compose. Redis se utilizará al integrar Celery en M2. Ver [verificación de Docker](doc/verificacion_docker.md) para enviar pedidos, recrear contenedores y comprobar persistencia.
+El núcleo y Redis tienen checks de salud y volúmenes persistentes. Los puertos permanecen dentro de la red de Compose. Redis se utilizará al integrar Celery en M2. Ver [INSTALL.md](INSTALL.md#ejecutar-con-docker-compose) para enviar pedidos, recrear contenedores y comprobar persistencia.
 
 ## Documentación
 
-- [Guía para la consulta docente](doc/guia_consulta_docente.md): guion, demostración y decisiones de alcance pendientes.
-- [Propuesta final](doc/propuesta_final.md): problema, solución, alcance y arquitectura.
-- [Diseño y contratos](doc/diseno_y_contratos.md): protocolo TCP, datos, estados, IPC e idempotencia.
-- [Decisiones de diseño](INFO.md): justificación de tecnologías y alternativas.
-- [Viabilidad de IA y WhatsApp](doc/validacion_ia_whatsapp.md): pruebas externas pendientes.
-- [Seguimiento de M0](doc/seguimiento_m0.md): avances y condiciones para cerrar la primera milestone.
-
-- [Plan de M1](doc/plan_m1.md): pasos de implementación y evidencia de cierre.
-- [Verificación de IPC](doc/verificacion_ipc.md): arquitectura, pruebas, reinicio y cierre por señales.
-- [Verificación de Docker](doc/verificacion_docker.md): imagen, Compose, configuración y volúmenes.
+- [Propuesta](doc/propuesta_final.md): problema, solución, arquitectura, funcionalidades por entidad y alcance.
+- [Diseño y contratos](doc/diseno_y_contratos.md): protocolo, estados, datos e IPC.
+- [INSTALL.md](INSTALL.md): instalación, ejecución y verificación.
+- [INFO.md](INFO.md): decisiones de diseño y alternativas.
+- [TODO.md](TODO.md): funcionalidades y mejoras pendientes.
 
 ## Planificación
 
 - [Milestones](https://github.com/VicenteCaraT/Final-Compu2/milestones).
 - [Issues](https://github.com/VicenteCaraT/Final-Compu2/issues).
 
-Entrega propuesta para revisión: **8 de diciembre de 2026**. Mesa prevista: **15 de diciembre de 2026**. Las fechas y el alcance se ajustarán según la aprobación docente.
+Objetivo de código completo y aprobado: **8 de diciembre de 2026**, con revisión docente a acordar. Mesa prevista: **15 de diciembre de 2026**. Las fechas y el alcance se ajustarán según la aprobación docente.
 
 ## Material de referencia
 

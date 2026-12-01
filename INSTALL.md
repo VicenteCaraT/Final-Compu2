@@ -6,7 +6,7 @@ Servidor TCP con `asyncio`, cliente de consola y persistencia SQLite disponibles
 
 ## Requisitos e instalación
 
-Python 3.11 o superior, Git y soporte de `venv`. La ejecución y las pruebas actuales usan únicamente la biblioteca estándar. `setuptools` es la herramienta de empaquetado; Redis, Celery, FastAPI y el proveedor de IA se incorporarán en sus issues.
+Python 3.11 o superior, Git y soporte de `venv`. La ejecución Python y sus tests actuales usan únicamente la biblioteca estándar. `setuptools` es la herramienta de empaquetado. Redis ya está incluido en Compose; Celery, FastAPI y la integración del proveedor de IA se incorporarán en sus etapas.
 
 ```bash
 git clone git@github.com:VicenteCaraT/Final-Compu2.git
@@ -101,7 +101,7 @@ Son comandos para terminales distintas. Las pruebas se ejecutan con:
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 
-La suite actual tiene 92 tests. Necesitan permiso para crear sockets locales, procesos hijos y archivos SQLite temporales; no requieren internet ni servicios externos. La prueba de Ctrl+C al grupo utiliza señales POSIX y se omite fuera de esas plataformas. Ver [verificación de TCP](doc/verificacion_tcp.md) y [verificación de IPC](doc/verificacion_ipc.md).
+La suite actual tiene 92 tests. Necesitan permiso para crear sockets locales, procesos hijos y archivos SQLite temporales; no requieren internet ni servicios externos. La prueba de Ctrl+C al grupo utiliza señales POSIX y se omite fuera de esas plataformas. Cubren framing, concurrencia, correlación, límites, transacciones, idempotencia, consulta por propietario, recuperación tras reinicio y cierre por SIGTERM al padre y SIGINT al grupo.
 
 ## Ejecutar con Docker Compose
 
@@ -121,7 +121,20 @@ Compose interpola del entorno o `.env` únicamente los límites `PEDIDOS_IDLE_TI
 
 Para ver logs: `docker compose logs --tail 50 nucleo redis`. Para detener: `docker compose stop`. Para retirar los contenedores conservando los volúmenes: `docker compose down`.
 
-También puede ejecutarse `docker compose up --build` en primer plano. La guía de [verificación de Docker](doc/verificacion_docker.md) explica salud, configuración, red y comprobación de persistencia.
+También puede ejecutarse `docker compose up --build` en primer plano. Para comprobar el volumen, crear un pedido, anotar su `order_id`, ejecutar `docker compose down`, volver a levantar con `docker compose up -d --wait` y repetir la consulta. No se agrega `--volumes` a `down`, de modo que los datos se conservan.
+
+Se verificaron ambos servicios `healthy`, ausencia de puertos publicados, creación y consulta por CLI, idempotencia, cierre con código cero y recuperación de los datos de SQLite y Redis al recrear ambos contenedores. Estas comprobaciones de Docker se realizaron por separado de los 92 tests Python.
+
+## Evaluación aislada de Gemini
+
+El script `scripts/probar_gemini.py` lee directamente los pares simples de `.env`, sin ejecutar el archivo. Requiere `GEMINI_API_KEY`, `GEMINI_MODEL` y, opcionalmente, `GEMINI_TIMEOUT_SECONDS`. La clave real no se incorpora a Git ni se muestra en pantalla.
+
+```bash
+python3 scripts/probar_gemini.py --help
+python3 scripts/probar_gemini.py
+```
+
+El segundo comando realiza dos llamadas reales, consume cuota o facturación y actualiza `doc/resultado_gemini.json`. Esta es una evaluación independiente: la aplicación todavía no interpreta los pedidos con IA. La decisión y la evidencia se resumen en [INFO.md](INFO.md#ia-mediante-api-externa).
 
 ## Etapas siguientes
 

@@ -2,7 +2,7 @@
 
 ## Para acordar en la consulta docente
 
-- [ ] Registrar aprobación, observaciones y alcance real en `doc/seguimiento_m0.md` e issue #1.
+- [ ] Registrar aprobación, observaciones y alcance real en `doc/propuesta_final.md` e issue #1.
 - [ ] Revisar la justificación del núcleo TCP, el proceso de persistencia y los contratos de #2.
 - [ ] Acordar el tratamiento de WhatsApp ante la restricción de Meta (#4).
 - [ ] Confirmar la fecha de revisión y aprobación del código completo para la mesa del 15/12.

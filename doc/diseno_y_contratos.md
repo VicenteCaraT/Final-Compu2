@@ -4,11 +4,11 @@
 **Relacionado con:** issue #2 y [propuesta final](propuesta_final.md).  
 **Fecha:** 29 de noviembre de 2026.
 
-Este documento define decisiones para implementar el alcance propuesto. No constituye una aprobación docente ni evidencia de funcionamiento. Los ejemplos representan contratos, no respuestas de un sistema ya implementado.
+Este documento mantiene los formatos necesarios para implementar el sistema. La aprobación docente sigue pendiente. Los contratos de las funcionalidades futuras se distinguen del estado implementado que se resume a continuación.
 
 ## Estado de implementación del transporte
 
-La issue #6 incorpora `sistema.salud`, `pedido.crear` y `pedido.consultar`. Crear y consultar responden persistencia no disponible hasta #7/#8. Los demás comandos de este documento continúan siendo contratos previstos. Ver [pruebas del transporte](verificacion_tcp.md).
+`sistema.salud`, `pedido.crear` y `pedido.consultar` están implementados por TCP con persistencia real mediante IPC. Crear devuelve `order_id`, `status` y `revision`; consultar devuelve además `text` y `created_at`. Los pedidos permanecen en `recibido`. `catalogo.listar` existe como operación IPC interna, no como comando TCP. Celery, validación, corrección, confirmación y notificaciones siguen pendientes; las tablas siguientes describen su contrato objetivo. Las pruebas y su ejecución se explican en [INSTALL.md](../INSTALL.md).
 
 ## 1. Responsabilidades y límites
 
@@ -178,7 +178,7 @@ Solicitud: `operation_id`, `operation`, `payload`. Respuesta: `operation_id`, `o
 
 Operaciones previstas: listar catálogo; crear/recuperar solicitud idempotente; asociar tarea; actualizar resultado condicional; consultar; corregir; confirmar; listar y marcar notificaciones.
 
-Un único despachador consumirá respuestas y resolverá futures del event loop por `operation_id`. La espera bloqueante ocurrirá fuera del event loop. Las respuestas tardías de operaciones vencidas se descartarán del mapa de esperas y se registrarán.
+Un único despachador consumirá respuestas y resolverá futures del event loop por `operation_id`. La espera bloqueante ocurrirá fuera del event loop. Actualmente se descartan las respuestas tardías que ya no tienen una espera pendiente; su registro diagnóstico queda como mejora.
 
 Un timeout no garantiza que una escritura no haya ocurrido. Los reintentos reutilizarán la misma clave de operación de negocio y el cliente consultará el estado cuando el resultado sea incierto. No se usará `Queue.empty()` ni `qsize()` para decidir si una operación puede ejecutarse.
 
